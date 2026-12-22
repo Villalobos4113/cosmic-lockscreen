@@ -1,5 +1,40 @@
-## Project context
-Project: Cosmic Lockscreen. Product: ... Stack: ...
-Scope, acceptance and client decisions live in the project OS at ~/src/cosmic-lockscreen/os (mounted read-only).
-For those questions read ~/src/cosmic-lockscreen/os/STATE.md first, then CONTEXT.md, scope.md or the milestone folder. Never write there.
-Technical decisions for this code go in this repo's DECISIONS.md. Fernando approves merges.
+# Cosmic Lockscreen: guide for agents
+
+A macOS-style lock screen for COSMIC on Pop!_OS 26.04, kept as a patch series on a pinned commit of pop-os/cosmic-greeter. Public repo, GPL-3.0-only. `CLAUDE.md` is a symlink to this file.
+
+Read `STATE.md` first: it says what is true now and what comes next.
+
+## Map
+
+- `STATE.md`: current state and next actions, no history
+- `DECISIONS.md`: technical decisions and why
+- `upstream.pin`: upstream URL and full commit hash
+- `patches/`: the patch series; written by `just export`, not by hand
+- `scripts/`: `setup-upstream.sh`, `export-patches.sh`, shared `lib.sh`
+- `justfile`: `setup`, `export`, `build`
+- `packages.txt`: build packages, also used by CI
+- `.github/workflows/build.yml`: CI build on Ubuntu 26.04
+- `.githooks/pre-commit`: size caps and no binaries
+- `upstream/`: generated clone, not in git; the lock screen is `src/locker.rs`
+
+## Rules
+
+1. **Never submit AI-assisted work upstream.** Upstream's pull request template requires "I have not included any LLM (also known as AI) generated content in this PR". Do not open upstream PRs, issues or comments, and do not prepare text or patches for them. The maintainer writes upstream PRs by hand.
+2. **Never weaken security.** Do not change PAM or session-lock behaviour. A crash or error must leave the session locked. See `SECURITY.md`.
+3. The same binary is the login greeter. Do not change how the greeter behaves.
+4. Never install a build or run upstream's `just install`. A broken greeter can lock people out.
+5. The maintainer (Fernando) approves merges.
+6. Technical decisions go in `DECISIONS.md`: context, decision, why, consequence.
+7. Everything here is public. No secrets, personal data, private names or local paths, in files or commit messages.
+8. No binaries, clones or build output in git.
+9. Do not copy code from other projects without the maintainer's approval, a compatible license and credit.
+
+## How to work
+
+1. `just setup` puts `upstream/` at the pin with the patches applied. It refuses if there is work it could lose; do not use `--force` unless that work is disposable.
+2. Commit in `upstream/` on branch `cosmic-lockscreen`: one logical change per commit, no merges.
+3. `just build` must pass.
+4. `just export`, then review and commit the diff in `patches/`.
+5. Update `STATE.md` when the state or next actions change.
+
+`AGENTS.md` and `STATE.md` have a limit of 4096 bytes each. Write plain, brief English. New scripts need an SPDX header (`GPL-3.0-only`). Say what you tested and what you did not.
