@@ -1,0 +1,2 @@
+# Patches must stay byte-exact: no line-ending changes, no whitespace checks.
+*.patch -text -whitespace

@@ -1,0 +1,9 @@
+# Upstream clone made by scripts/setup-upstream.sh, including its build output
+/upstream/
+/upstream.partial/
+/target/
+
+# Editor files
+*.swp
+.idea/
+.vscode/
