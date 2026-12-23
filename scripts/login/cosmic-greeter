@@ -3,8 +3,9 @@
 # Runs the patched login screen. If it cannot run or fails, runs the stock one.
 # Installed as /opt/cosmic-login/bin/cosmic-greeter by scripts/login.sh.
 dir=/opt/cosmic-login
-# There from the start of the patched binary until it ends well. If it is still there at the next
-# start, something failed (the compositor, for example): stock until the next reboot or install.
+# One line for each start of the patched binary that has not ended well. A good end removes the file.
+# One line can come from outside, from a restart of the service for example. With two, something
+# fails (the compositor, for example): stock until the next reboot or install.
 mark=/run/cosmic-greeter/cosmic-login.started
 
 # stock <reason> [arguments]
@@ -18,8 +19,11 @@ built=$(cat "$dir/built-for")
 installed=$(/usr/bin/dpkg-query -W -f '${Version}' cosmic-greeter) || installed=
 [ -n "$built" ] || stock "$dir/built-for is missing or empty" "$@"
 [ "$installed" = "$built" ] || stock "the package is '$installed', not '$built'" "$@"
-[ ! -e "$mark" ] || stock "the last start of the patched one did not end well" "$@"
-touch "$mark" || stock "cannot write $mark" "$@"
+starts=0
+[ ! -e "$mark" ] || starts=$(wc -l <"$mark")
+# Also stock if the file cannot be read: then $starts is empty, and the test fails.
+[ "$starts" -lt 2 ] || stock "the last two starts of the patched one did not end well" "$@"
+echo start >>"$mark" || stock "cannot write $mark" "$@"
 
 # setpriv: if this shell is stopped, even with SIGKILL, the patched binary stops too.
 /usr/bin/setpriv --pdeathsig TERM "$dir/cosmic-greeter-macos" "$@"
@@ -34,4 +38,5 @@ fi
 sleep 1
 read -r _ _ _ parent _ <"/proc/$$/stat"
 [ -n "$parent" ] && [ "$parent" != "$PPID" ] && exit 1
+# This start keeps its line, like any other bad end: the next start tries the patched one once more.
 stock "the patched one ended with status $status" "$@"
