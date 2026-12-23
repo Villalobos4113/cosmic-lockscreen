@@ -161,7 +161,7 @@ body.locked { overflow: hidden; }
 <body>
 <main>
   <h1>Cosmic Lockscreen: design mockup</h1>
-  <p class="soft">The design to approve before any code is written. It is drawn at real logical pixels and scaled to fit. The user, the wallpapers and the avatar are invented.</p>
+  <p class="soft">The approved design: field always visible, 24 h clock, gradients at half their first strength. It is drawn at real logical pixels and scaled to fit. The user, the wallpapers and the avatar are invented.</p>
 
   <div id="work">
     <div id="stagewrap">
@@ -173,6 +173,7 @@ body.locked { overflow: hidden; }
   </div>
 
   <h2>Contrast</h2>
+  <p class="box"><b>On light wallpapers this design misses the contrast targets.</b> With the approved gradient on the light wallpaper, the error is 1.86:1, the clock 1.95, the date 2.26, the battery 2.37, the name 2.43 and the Caps Lock warning 2.84. On plain white the error is 1.57 and the clock 1.67. Only the typed password, its placeholder, the layout name and the menu pass. On the dark wallpaper everything passes. The lighter gradient is the maintainer's choice; the first, stronger one met every target.</p>
   <p id="weakest" class="box"></p>
   <p class="soft">Measured from rendered pixels in Chromium with Open Sans: the text is hidden, the lightest pixel behind its box is taken, and the WCAG 2 ratio is worked out against the text colour. Target: 4.5 for small text, 3 for the clock and date. These are saved results, not live ones; measure again after changing a value.</p>
   <table id="ratios"><thead></thead><tbody></tbody></table>
@@ -188,14 +189,14 @@ body.locked { overflow: hidden; }
   <ul>
     <li><b>Surface size.</b> Upstream draws its menu in a subsurface at most 866 px wide that starts 32 px from the top. This design needs one that covers the whole output. The sizes are set in <code>locker.rs</code>, in the output-created and info-update paths.</li>
     <li><b>Wallpaper.</b> The locker does not draw it. The compositor shows it behind the transparent lock surface.</li>
-    <li><b>On-screen keyboard.</b> It docks at the bottom, above the lock surface, and is at least 372 px high (5 rows of 68 px plus 32 px). It covers the password field in this design. Press the keyboard button in the mock screen to see it. This needs a decision.</li>
+    <li><b>On-screen keyboard.</b> It docks at the bottom, above the lock surface, and is at least 372 px high (5 rows of 68 px plus 32 px). It covers the password field in this design. Press the keyboard button in the mock screen to see it. This is accepted for now, as a known limit.</li>
     <li><b>While checking.</b> The field has no input handler, so libcosmic dims its text and icons halfway to the theme's component colour. The style cannot turn that off. The value shown is for the default dark theme.</li>
     <li><b>Show password while checking.</b> Upstream keeps the button active, and pressing it ends the "Authenticating..." state on screen. The mockup does the same.</li>
     <li><b>Caps Lock.</b> As upstream, the warning shows while a field can be edited: not while checking, and not for a message without a field. With an error, both lines show.</li>
     <li><b>After a wrong password.</b> The old dots stay until PAM asks again. The mockup shows the state after that: empty field, error still there.</li>
     <li><b>Layout menu.</b> <code>popover::Position::Top</code> opens it upward, centred on its button and kept inside the surface. Transparent padding of 24 px right and 8 px below, inside the popup, gives the margins shown. As upstream, it closes only by its button or a choice.</li>
-    <li><b>No avatar.</b> <code>avatar-default-symbolic</code> is not in COSMIC's own icon theme. It needs another installed theme, or an SVG inside the binary.</li>
-    <li><b>Only while typing.</b> The first key still works with no field on screen, because upstream sends uncaptured characters to the prompt. Focus for Backspace and Enter must be tested.</li>
+    <li><b>No avatar.</b> <code>avatar-default-symbolic</code> is not in COSMIC's own icon theme, so the patch draws its own small icon.</li>
+    <li><b>Only while typing.</b> Not chosen: the field is always visible. The option stays in the mockup only for comparison.</li>
     <li><b>Font.</b> Open Sans is COSMIC's default. Without it, this page falls back to your system font and widths change a little.</li>
   </ul>
 </main>
@@ -309,7 +310,7 @@ const TOKENS = [
   ['bottom-pad', 'Space under the status lines', 44, 'column padding'],
   ['login-gap', 'Space between avatar, name, pill and status', 12, 'column spacing'],
   ['avatar', 'Avatar diameter', 80, 'widget::image, border_radius of half the size'],
-  ['avatar-icon', 'No avatar: icon size', 40, 'icon avatar-default-symbolic in a container'],
+  ['avatar-icon', 'No avatar: icon size', 40, 'small icon drawn by the patch, in a container'],
   ['avatar-fill', 'No avatar: circle', [255, 255, 255, 0.2], 'container background'],
   ['avatar-border', 'No avatar: border, 1 px', [255, 255, 255, 0.4], 'container border'],
   ['name-size', 'Name size', 20, 'text::title4 (20 px, line 30 px, Bold)'],
@@ -348,18 +349,18 @@ const TOKENS = [
   ['menu-hover', 'Item, pointer over', [67, 67, 67, 1], 'theme component.hover, default dark theme'],
   ['Dark gradients'],
   ['top-h', 'Top gradient height', 460, 'container height, full width'],
-  ['top-gradient', 'Top gradient', { stops: [[0, 0.58], [0.2, 0.55], [0.54, 0.43], [0.7, 0.26], [0.85, 0.09], [1, 0]] }, 'Background::Gradient, Linear::new(Radians(PI)), black'],
+  ['top-gradient', 'Top gradient', { stops: [[0, 0.29], [0.2, 0.275], [0.54, 0.215], [0.7, 0.13], [0.85, 0.045], [1, 0]] }, 'Background::Gradient, Linear::new(Radians(PI)), black'],
   ['bottom-h', 'Bottom gradient height', 480, 'container height, full width'],
-  ['bottom-gradient', 'Bottom gradient', { stops: [[0, 0], [0.15, 0.07], [0.35, 0.28], [0.6, 0.57], [0.72, 0.67], [1, 0.72]] }, 'Background::Gradient, Linear::new(Radians(PI)), black'],
+  ['bottom-gradient', 'Bottom gradient', { stops: [[0, 0], [0.15, 0.035], [0.35, 0.14], [0.6, 0.285], [0.72, 0.335], [1, 0.36]] }, 'Background::Gradient, Linear::new(Radians(PI)), black'],
 ];
 
 /* Saved by the measuring script: {"wallpaper/gradient": [[text, ratio, large, where], ...weakest first]} */
 const CONTRAST = /*CONTRAST*/{
-  "dark/on": [["Field icons while checking", 6.8, true, "large"], ["Password dots while checking", 6.8, false, "large"], ["Icons", 7.46, true, "laptop"], ["Menu item", 7.46, false, "laptop"], ["Error", 12.54, false, "large"], ["Password placeholder", 14.77, false, "large"], ["Name", 17.25, false, "large"], ["Clock", 18.04, true, "large"], ["Prompt or message", 18.63, false, "large"], ["Authenticating", 18.97, false, "large"], ["Caps Lock warning", 18.97, false, "large"], ["Date", 19.11, true, "large"], ["Battery", 19.41, false, "large"], ["Password dots", 19.87, false, "large"], ["Layout name", 20.02, false, "large"]],
+  "dark/on": [["Password dots while checking", 6.28, false, "large"], ["Field icons while checking", 6.31, true, "large"], ["Icons", 7.46, true, "laptop"], ["Menu item", 7.46, false, "laptop"], ["Error", 10.53, false, "large"], ["Password placeholder", 13.63, false, "large"], ["Name", 13.66, false, "large"], ["Prompt or message", 15.1, false, "large"], ["Authenticating", 15.93, false, "large"], ["Caps Lock warning", 15.93, false, "large"], ["Clock", 16.52, true, "laptop"], ["Date", 17.64, true, "large"], ["Battery", 18.16, false, "large"], ["Password dots", 18.33, false, "large"], ["Layout name", 18.84, false, "large"]],
   "dark/off": [["Password dots while checking", 5.65, false, "large"], ["Field icons while checking", 5.69, true, "large"], ["Icons", 7.46, true, "laptop"], ["Menu item", 7.46, false, "laptop"], ["Error", 8.42, false, "large"], ["Name", 10.32, false, "large"], ["Prompt or message", 11.6, false, "large"], ["Password placeholder", 12.26, false, "large"], ["Authenticating", 12.73, false, "large"], ["Caps Lock warning", 12.73, false, "large"], ["Clock", 14.92, true, "laptop"], ["Date", 16.08, true, "large"], ["Password dots", 16.5, false, "large"], ["Battery", 16.69, false, "large"], ["Layout name", 17.27, false, "large"]],
-  "light/on": [["Clock", 3.64, true, "large"], ["Password dots while checking", 4.9, false, "large"], ["Field icons while checking", 4.95, true, "laptop"], ["Date", 5.11, true, "large"], ["Icons", 5.67, true, "large"], ["Battery", 5.67, false, "large"], ["Error", 5.91, false, "large"], ["Name", 6.23, false, "laptop"], ["Menu item", 7.46, false, "laptop"], ["Prompt or message", 8.43, false, "large"], ["Authenticating", 9.08, false, "large"], ["Caps Lock warning", 9.08, false, "large"], ["Password placeholder", 10.65, false, "large"], ["Password dots", 14.32, false, "large"], ["Layout name", 15.41, false, "laptop"]],
-  "light/off": [["Clock", 1.18, true, "large"], ["Date", 1.19, true, "large"], ["Name", 1.19, false, "large"], ["Icons", 1.2, true, "large"], ["Battery", 1.2, false, "large"], ["Prompt or message", 1.2, false, "large"], ["Error", 1.21, false, "portrait"], ["Authenticating", 1.22, false, "large"], ["Caps Lock warning", 1.22, false, "large"], ["Field icons while checking", 1.34, true, "large"], ["Password dots while checking", 1.34, false, "large"], ["Password placeholder", 2.91, false, "large"], ["Password dots", 3.92, false, "large"], ["Layout name", 4.17, false, "laptop"], ["Menu item", 7.46, false, "laptop"]],
-  "white/on": [["Clock", 3.19, true, "laptop"], ["Date", 4.48, true, "portrait"], ["Field icons while checking", 4.65, true, "portrait"], ["Password dots while checking", 4.65, false, "portrait"], ["Icons", 5.02, true, "laptop"], ["Battery", 5.02, false, "laptop"], ["Error", 5.33, false, "laptop"], ["Name", 5.49, false, "portrait"], ["Menu item", 7.46, false, "laptop"], ["Prompt or message", 7.57, false, "laptop"], ["Authenticating", 8.06, false, "laptop"], ["Caps Lock warning", 8.06, false, "laptop"], ["Password placeholder", 10.09, false, "laptop"], ["Password dots", 13.58, false, "portrait"], ["Layout name", 13.77, false, "laptop"]]
+  "light/on": [["Error", 1.86, false, "large"], ["Clock", 1.95, true, "laptop"], ["Date", 2.26, true, "laptop"], ["Battery", 2.37, false, "large"], ["Icons", 2.37, true, "large"], ["Name", 2.43, false, "laptop"], ["Password dots while checking", 2.54, false, "large"], ["Field icons while checking", 2.54, true, "large"], ["Prompt or message", 2.75, false, "large"], ["Caps Lock warning", 2.84, false, "large"], ["Authenticating", 2.85, false, "large"], ["Password placeholder", 5.51, false, "large"], ["Password dots", 7.41, false, "large"], ["Menu item", 7.46, false, "laptop"], ["Layout name", 7.91, false, "laptop"]],
+  "light/off": [["Clock", 1.18, true, "laptop"], ["Name", 1.19, false, "laptop"], ["Date", 1.19, true, "large"], ["Battery", 1.2, false, "large"], ["Icons", 1.2, true, "large"], ["Prompt or message", 1.2, false, "large"], ["Error", 1.21, false, "portrait"], ["Caps Lock warning", 1.22, false, "large"], ["Authenticating", 1.22, false, "large"], ["Password dots while checking", 1.34, false, "large"], ["Field icons while checking", 1.34, true, "large"], ["Password placeholder", 2.91, false, "large"], ["Password dots", 3.92, false, "large"], ["Layout name", 4.17, false, "laptop"], ["Menu item", 7.46, false, "laptop"]],
+  "white/on": [["Error", 1.57, false, "laptop"], ["Clock", 1.67, true, "laptop"], ["Date", 1.92, true, "laptop"], ["Battery", 2.01, false, "laptop"], ["Icons", 2.01, true, "laptop"], ["Name", 2.07, false, "laptop"], ["Password dots while checking", 2.25, false, "laptop"], ["Field icons while checking", 2.25, true, "laptop"], ["Prompt or message", 2.32, false, "laptop"], ["Authenticating", 2.38, false, "laptop"], ["Caps Lock warning", 2.38, false, "laptop"], ["Password placeholder", 4.89, false, "laptop"], ["Layout name", 6.01, false, "laptop"], ["Password dots", 6.58, false, "laptop"], ["Menu item", 7.46, false, "laptop"]]
 }/*END*/;
 
 const rgba = c => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3]})`;
@@ -384,7 +385,7 @@ for (const [key, label, v, hook] of TOKENS) {
   }
   const lines = typeof v === 'number' ? [v + ' px']
     : Array.isArray(v) ? [`from_rgba8(${v.slice(0, 3).join(', ')}, ${v[3].toFixed(2)})`]
-    : v.stops.map(([o, a]) => `add_stop(${o.toFixed(2)}, black ${a.toFixed(2)})`);
+    : v.stops.map(([o, a]) => `add_stop(${o.toFixed(2)}, black ${a.toFixed(3)})`);
   lines.forEach((l, i) => { if (i) td.append(document.createElement('br')); const c = document.createElement('code'); c.textContent = l; td.append(c); });
   tr.insertCell().textContent = hook;
 }
@@ -412,7 +413,7 @@ const CONTROLS = [
   ['pill', 'Password pill', [['always', 'Always visible'], ['typing', 'Only while typing']]],
   ['avatar', 'Avatar', [['yes', 'Picture'], ['no', 'None']]],
   ['battery', 'Battery', [['yes', 'Shown'], ['no', 'None']]],
-  ['clock', 'Clock', [['12', '12 h'], ['24', '24 h']]],
+  ['clock', 'Clock', [['24', '24 h'], ['12', '12 h']]],
 ];
 const ui = {};
 for (const [name, title, opts] of CONTROLS) {
