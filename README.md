@@ -9,7 +9,7 @@ This is an independent project. It is not affiliated with System76 or Apple.
 Both screens are written and can be previewed in a window. [INSTALL.md](INSTALL.md) explains how to build, preview, install and undo each one.
 
 - **Lock screen:** an earlier version works on one Pop!_OS 26.04 laptop, installed for one user. Since then it has a new password field and settings for its buttons, tested only on software screens. The undo has not been confirmed on a real computer.
-- **Login screen:** tested only on software screens and in a container, **never on a real computer**. It installs next to the stock one, as a trial that ends with a reboot.
+- **Login screen:** works on one Pop!_OS 26.04 laptop, first as a trial, then kept. Suspend, the undo and a reboot are among the things not confirmed there. It installs next to the stock one, as a trial that ends with a reboot.
 
 Some buttons are off by default: on-screen keyboard and keyboard layout on both screens, and accessibility on the login screen. You can turn them on in `/etc/cosmic-lockscreen.conf`. [cosmic-lockscreen.conf.example](cosmic-lockscreen.conf.example) has all the settings.
 
@@ -28,7 +28,7 @@ The approved designs are [docs/mockup.html](docs/mockup.html) and [docs/mockup-l
 - Login screen: after a burst of many display changes, it can show the old size for some seconds.
 - Login screen: with a wallpaper file above about 9 MB, your picture and theme can be missing. The stock one has the same problem. Seen only in a test.
 - Login screen: the stock one takes over after a crash, but not if the new one freezes or stays blank, or if the graphics, the compositor or greetd fail. Then the undo from a text console is the way back.
-- The lock screen was tested on one laptop only, and the login screen on none. [INSTALL.md](INSTALL.md#what-is-untested) lists what is not confirmed.
+- Both screens were tested on one laptop only. [INSTALL.md](INSTALL.md#what-is-untested) lists what is not confirmed.
 
 ## How it works
 
@@ -58,6 +58,7 @@ On Ubuntu or Pop!_OS 26.04:
 sudo apt-get install $(grep -v '^#' packages.txt)
 just setup    # clone upstream at the pin and apply patches/
 just build    # release build, in upstream/target/release/
+just test     # the unit tests
 just build-preview    # the login screen preview, for scripts/preview.sh --login
 ```
 

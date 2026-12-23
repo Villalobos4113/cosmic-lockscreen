@@ -16,6 +16,8 @@ What is true now. No history: that is in git.
 
 On a Pop!_OS 26.04 laptop, by the maintainer, with the older lock screen patch from `main`: preview, per-user install, lock and unlock, suspend and wake, log out and in, reboot.
 
+On a Pop!_OS 26.04 laptop, by the maintainer, with the login screen of this branch: preview, login and `sudo` on the text console, `try`, a login, `keep`. So a real graphics card and Pop!_OS's own packages are covered, on one laptop.
+
 With software rendering only:
 
 - Lock screen, in headless sway: passwords, PAM prompts, settings, sizes, scales, two screens. The compositor stays locked when the lock screen is killed.
@@ -26,9 +28,9 @@ With software rendering only:
 
 ## Not verified
 
-- The login screen on a real computer: graphics card, text console, Pop!_OS packages and `sudo`, two real screens, suspend, restart.
+- The login screen on a real computer: its undo, a reboot after `keep`, suspend and wake, the restart and shut down buttons, two screens, menus and sizes in detail, stock after a crash or an apt update.
 - The new field and settings of the lock screen on a real computer. Also its undo, the last resort, typing after switching layouts, two screens.
-- The `build` check has not run on this branch. It does not build the preview or run the unit tests.
+- The `build` check now also runs the unit tests and builds the login screen preview. It has not run on GitHub with these steps. In a local Ubuntu 26.04 container, the steps up to `just build` have passed; the two new ones have not finished yet.
 - Why the wallpaper was grey in the preview, and once on the desktop after logging in. A reboot fixed the desktop.
 
 ## Known limits, accepted
@@ -40,7 +42,7 @@ With software rendering only:
 
 ## Next actions
 
-1. The maintainer previews the login screen, tries it, then keeps it (`INSTALL.md`).
-2. After that, a pull request.
-3. The fingerprint button for the lock screen: its design and its implementation plan are approved. The code starts after the login screen is merged. So far only the mockup and decision 11 exist, on branch `fingerprint`.
-4. When `cosmic-greeter` updates: move the pin, then build, preview and install again.
+1. The login screen pull request is open: the maintainer merges it.
+2. The fingerprint button for the lock screen: its design and its implementation plan are approved. The code starts after the login screen is merged. So far only the mockup and decision 11 exist, on branch `fingerprint`.
+3. When `cosmic-greeter` updates: move the pin, then build, preview and install again.
+4. Optional, for a later build: hide the password text again when the field is emptied, on both screens.
