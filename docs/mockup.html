@@ -126,6 +126,10 @@ body.locked { overflow: hidden; }
   background: var(--t-pill-fill); border-radius: calc(var(--t-pill-h) / 2);
 }
 #pill.witheye { padding-right: var(--t-eye-pad); }
+.alt #pill {
+  --t-pill-fill: var(--t-alt-fill); --t-text: var(--t-alt-text); --t-placeholder: var(--t-alt-text); --t-disabled: var(--t-alt-disabled);
+  color: var(--t-text);
+}
 /* The one thing here that iced does not draw: a simulation of the blur that cosmic-comp may add behind the field. */
 .blur #pill { -webkit-backdrop-filter: blur(var(--t-blur)); backdrop-filter: blur(var(--t-blur)); }
 #pill > .box32 { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 16px; }
@@ -181,8 +185,8 @@ body.locked { overflow: hidden; }
 
   <h2>Contrast</h2>
   <p class="box"><b>On light wallpapers this design misses the contrast targets.</b> With the approved gradient on the light wallpaper, the error is 1.86:1, the clock 1.95, the date 2.26, the battery 2.37, the name 2.43 and the Caps Lock warning 2.84. On plain white the error is 1.57 and the clock 1.67. The lighter gradient is the maintainer's choice; the first, stronger one met every target.</p>
-  <p class="box"><b>The proposed light field is also hard to read there.</b> Its placeholder and the typed text are 2.06 on the light wallpaper and 1.84 on plain white. The dark field of the installed patch has 5.51 and 4.89 for the placeholder. Its edge, with no border, is 1.34 on the light wallpaper, 1.26 on plain white and 2.21 on the dark one; the target is 3. On the dark wallpaper all text passes, except the dots while checking (2.29), which libcosmic dims. The blur changes these numbers very little.</p>
-  <p class="box"><b>An alternative, not drawn here:</b> a stronger white fill, 0.60, with near-black text (20, 20, 20). It still looks light and frosted, and the text in the field is at least 6.78 on all three wallpapers. Its edge is 6.46 on the dark wallpaper, 1.93 on the light one and 1.71 on plain white.</p>
+  <p class="box"><b>The proposed light field with white text is also hard to read there.</b> Its placeholder and the typed text are 2.06 on the light wallpaper and 1.84 on plain white. The dark field of the installed patch has 5.51 and 4.89 for the placeholder. Its edge, with no border, is 1.34 on the light wallpaper, 1.26 on plain white and 2.21 on the dark one; the target is 3. On the dark wallpaper all text passes, except the dots while checking (2.29), which libcosmic dims. The blur changes these numbers very little.</p>
+  <p class="box"><b>With the alternative, the text in the field is readable everywhere.</b> Choose "Lighter, dark text" under "Field colours" to see it: a stronger white fill, 0.60, with near-black text (20, 20, 20). The text in the field is at least 6.78 on all three wallpapers, and at least 5.93 while checking. Its edge is 6.46 on the dark wallpaper, 1.93 on the light one and 1.71 on plain white. The table below follows the control.</p>
   <p id="weakest" class="box"></p>
   <p class="soft">Measured from rendered pixels in Chromium with Open Sans: the text is hidden, the lightest pixel behind its box is taken (in the field: the pixel closest to the text colour), and the WCAG 2 ratio is worked out against the text colour. The field's edge compares pixels 3 px inside and 3 px outside, all around it. Target: 4.5 for small text, 3 for the clock, the date, icons and the edge. These are saved results, not live ones; measure again after changing a value.</p>
   <table id="ratios"><thead></thead><tbody></tbody></table>
@@ -199,8 +203,7 @@ body.locked { overflow: hidden; }
     <li><b>Surface size.</b> Upstream draws its menu in a subsurface at most 866 px wide that starts 32 px from the top. This design needs one that covers the whole output. The sizes are set in <code>locker.rs</code>, in the output-created and info-update paths.</li>
     <li><b>Wallpaper.</b> The locker does not draw it. The compositor shows it behind the transparent lock surface.</li>
     <li><b>Field widget.</b> <code>secure_input</code> has both icons built in. Use <code>text_input</code> with <code>.password()</code> while the text is hidden, and add <code>.trailing_icon(..)</code>, the same button that <code>secure_input</code> builds, only when the eye must show. Masking, <code>on_input</code>, <code>on_submit</code> and the id work the same. This was read in the source of libcosmic; it is not compiled or run yet.</li>
-    <li><b>The eye comes and goes.</b> Focus and cursor belong to the field, which is found again by its id, so they stay when the icon is added or removed. The height does change: 32 px of icon against 19.6 px of text. The two paddings in the table keep it at 40 px and keep the text in place.</li>
-    <li><b>Which prompts have an eye.</b> Upstream shows the eye for visible prompts too, such as a one-time code. This design does not. The prompt's <code>secret</code> flag is also what the eye button flips, so the patch must remember separately what PAM asked for.</li>
+    <li><b>The eye comes and goes.</b> It shows once something is typed, on any PAM prompt. As upstream, that includes prompts whose text may be seen, such as a one-time code. Focus and cursor belong to the field, which is found again by its id, so they stay when the icon is added or removed. The height does change: 32 px of icon against 19.6 px of text. The two paddings in the table keep it at 40 px and keep the text in place.</li>
     <li><b>Shown stays shown.</b> As upstream, if someone shows the password and then deletes it all, the next text is still shown. The eye is then gone until the first character is typed.</li>
     <li><b>Placeholder.</b> "Enter Password" replaces only the prompt "Password", with or without a colon and spaces around it. Everything else is PAM's own text, so other languages and other questions are never hidden.</li>
     <li><b>Blur.</b> The blur here is a simulation in the browser. On a computer the patch only marks the field, and cosmic-comp may blur what is behind it. This is not confirmed on a real screen, so the fill is the same with and without it. The marked shape has corners of 16 px, fixed in <code>src/common.rs</code>, and the field has 20 px. With no ring to hide them, small blurred corners may show; fixing that means changing that file, which both screens use.</li>
@@ -212,7 +215,7 @@ body.locked { overflow: hidden; }
         <li>Suspend: suspending from here. No keyboard shortcut was found that works while locked.</li>
       </ul></li>
     <li><b>On-screen keyboard.</b> It docks at the bottom, above the lock surface, and is at least 372 px high (5 rows of 68 px plus 32 px). It covers the password field in this design. Turn on its button and press it in the mock screen to see it. This is accepted for now, as a known limit.</li>
-    <li><b>While checking.</b> The field has no input handler, so libcosmic dims its text and icons halfway to the theme's component colour. The style cannot turn that off. The value shown is for the default dark theme. On the light fill the dimmed dots are weak: 2.29 on the dark wallpaper and 1.36 on the light one.</li>
+    <li><b>While checking.</b> The field has no input handler, so libcosmic dims its text and icons halfway to the theme's component colour. The style cannot turn that off. The values are for the default dark theme, whose component colour is 46, 46, 46: white text becomes 151, 151, 151, and the dark text of the alternative becomes 33, 33, 33. The dimmed white dots are weak: 2.29 on the dark wallpaper and 1.36 on the light one. The dimmed dark dots are 5.93 and 11.03. In a light theme the dark text would be mixed with a light colour and be weaker; that is not measured.</li>
     <li><b>Show password while checking.</b> Upstream keeps the button active, and pressing it ends the "Authenticating..." state on screen. The mockup does the same.</li>
     <li><b>Caps Lock.</b> As upstream, the warning shows while a field can be edited: not while checking, and not for a message without a field. With an error, both lines show.</li>
     <li><b>After a wrong password.</b> The old dots stay until PAM asks again. The mockup shows the state after that: empty field, error still there.</li>
@@ -308,7 +311,7 @@ body.locked { overflow: hidden; }
 <script>
 'use strict';
 /* One source for the drawing and the table.
-   [key, label, value, hook]. A number is px; a string is only for the table; [r,g,b,a] is a colour; {stops} is a gradient from top to bottom. */
+   [key, label, value, hook]. A number is px; a string is only for the table; [r,g,b,a] is a colour; {stops} is a gradient from top to bottom. An empty label: not in the table. */
 const W = [255, 255, 255, 1];
 const TOKENS = [
   ['Text'],
@@ -346,6 +349,9 @@ const TOKENS = [
   ['field-line', 'Text line height', 20, 'default 1.4 at 14 px (19.6)'],
   ['placeholder', 'Placeholder', W, 'Appearance.placeholder_color; "Enter Password" or the PAM prompt'],
   ['disabled', 'Text and icons while checking', [151, 151, 151, 1], 'Not a choice: libcosmic mixes white with the theme component.base, half each'],
+  ['alt-fill', 'Alternative: fill', [255, 255, 255, 0.6], 'In place of the fill above; shown with "Field colours"'],
+  ['alt-text', 'Alternative: text, placeholder, caret and eye', [20, 20, 20, 1], 'text_color, placeholder_color and icon_color. While checking, libcosmic makes it 33, 33, 33'],
+  ['alt-disabled', '', [33, 33, 33, 1]],
   ['Status lines'],
   ['msg-w', 'Longest line; PAM text wraps here', 560, 'container max_width'],
   ['error', 'Error text', [255, 196, 189, 1], 'text.class(theme::Text::Color); upstream uses 255, 0, 0'],
@@ -404,6 +410,24 @@ const FIELD = /*FIELD*/{
     "yes": [["Field edge, weakest point", 1.23, true, "laptop"], ["Field edge, middle value", 1.26, true, "laptop"], ["Password dots while checking", 1.57, false, "laptop"], ["Eye button while checking", 1.57, true, "laptop"], ["Placeholder", 1.84, false, "laptop"], ["Password dots", 1.84, false, "laptop"], ["Eye button", 1.84, true, "laptop"], ["Typed visible text", 1.84, false, "laptop"]],
     "no": [["Field edge, weakest point", 1.23, true, "laptop"], ["Field edge, middle value", 1.26, true, "laptop"], ["Password dots while checking", 1.57, false, "laptop"], ["Eye button while checking", 1.57, true, "laptop"], ["Placeholder", 1.84, false, "laptop"], ["Password dots", 1.84, false, "laptop"], ["Eye button", 1.84, true, "laptop"], ["Typed visible text", 1.84, false, "laptop"]] }
 }/*END*/;
+/* The same for the alternative field colours. */
+const FIELD_ALT = /*FIELD_ALT*/{
+  "dark/on": {
+    "yes": [["Password dots while checking", 5.93, false, "portrait"], ["Field edge, weakest point", 6.22, true, "large"], ["Eye button while checking", 6.38, true, "portrait"], ["Field edge, middle value", 6.46, true, "large"], ["Placeholder", 6.78, false, "portrait"], ["Password dots", 6.78, false, "portrait"], ["Typed visible text", 6.78, false, "portrait"], ["Eye button", 7.3, true, "portrait"]],
+    "no": [["Password dots while checking", 5.93, false, "portrait"], ["Field edge, weakest point", 6.22, true, "portrait"], ["Eye button while checking", 6.33, true, "portrait"], ["Field edge, middle value", 6.46, true, "large"], ["Placeholder", 6.78, false, "portrait"], ["Password dots", 6.78, false, "portrait"], ["Typed visible text", 6.78, false, "portrait"], ["Eye button", 7.24, true, "portrait"]] },
+  "dark/off": {
+    "yes": [["Field edge, weakest point", 5.16, true, "large"], ["Field edge, middle value", 5.43, true, "large"], ["Password dots while checking", 6.09, false, "portrait"], ["Eye button while checking", 6.77, true, "portrait"], ["Placeholder", 6.96, false, "portrait"], ["Password dots", 6.96, false, "portrait"], ["Typed visible text", 6.96, false, "portrait"], ["Eye button", 7.74, true, "portrait"]],
+    "no": [["Field edge, weakest point", 5.19, true, "large"], ["Field edge, middle value", 5.44, true, "large"], ["Password dots while checking", 6.09, false, "portrait"], ["Eye button while checking", 6.71, true, "portrait"], ["Placeholder", 6.96, false, "portrait"], ["Password dots", 6.96, false, "portrait"], ["Typed visible text", 6.96, false, "portrait"], ["Eye button", 7.68, true, "portrait"]] },
+  "light/on": {
+    "yes": [["Field edge, weakest point", 1.79, true, "laptop"], ["Field edge, middle value", 1.93, true, "large"], ["Eye button while checking", 10.4, true, "portrait"], ["Password dots while checking", 11.03, false, "portrait"], ["Eye button", 11.9, true, "portrait"], ["Placeholder", 12.26, false, "portrait"], ["Password dots", 12.61, false, "portrait"], ["Typed visible text", 12.61, false, "portrait"]],
+    "no": [["Field edge, weakest point", 1.77, true, "laptop"], ["Field edge, middle value", 1.94, true, "large"], ["Eye button while checking", 10.4, true, "laptop"], ["Password dots while checking", 11.03, false, "portrait"], ["Placeholder", 11.9, false, "portrait"], ["Eye button", 11.9, true, "laptop"], ["Password dots", 12.61, false, "portrait"], ["Typed visible text", 12.61, false, "portrait"]] },
+  "light/off": {
+    "yes": [["Field edge, weakest point", 1.05, true, "laptop"], ["Field edge, middle value", 1.12, true, "large"], ["Eye button while checking", 13.64, true, "laptop"], ["Password dots while checking", 14.73, false, "portrait"], ["Eye button", 15.6, true, "laptop"], ["Placeholder", 16.28, false, "portrait"], ["Password dots", 16.86, false, "portrait"], ["Typed visible text", 16.86, false, "portrait"]],
+    "no": [["Field edge, weakest point", 1.04, true, "laptop"], ["Field edge, middle value", 1.12, true, "large"], ["Eye button while checking", 13.64, true, "laptop"], ["Password dots while checking", 14.73, false, "portrait"], ["Placeholder", 15.6, false, "portrait"], ["Eye button", 15.6, true, "laptop"], ["Password dots", 16.86, false, "portrait"], ["Typed visible text", 16.86, false, "portrait"]] },
+  "white/on": {
+    "yes": [["Field edge, weakest point", 1.67, true, "laptop"], ["Field edge, middle value", 1.71, true, "laptop"], ["Password dots while checking", 11.74, false, "laptop"], ["Eye button while checking", 11.74, true, "laptop"], ["Placeholder", 13.43, false, "laptop"], ["Password dots", 13.43, false, "laptop"], ["Eye button", 13.43, true, "laptop"], ["Typed visible text", 13.43, false, "laptop"]],
+    "no": [["Field edge, weakest point", 1.67, true, "laptop"], ["Field edge, middle value", 1.71, true, "laptop"], ["Password dots while checking", 11.74, false, "laptop"], ["Eye button while checking", 11.74, true, "laptop"], ["Placeholder", 13.43, false, "laptop"], ["Password dots", 13.43, false, "laptop"], ["Eye button", 13.43, true, "laptop"], ["Typed visible text", 13.43, false, "laptop"]] }
+}/*END*/;
 
 const rgba = c => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3]})`;
 const css = v => typeof v === 'number' ? v + 'px' : Array.isArray(v) ? rgba(v)
@@ -416,6 +440,7 @@ for (const [key, , v] of TOKENS) if (v !== undefined && typeof v !== 'string') s
 
 /* ---------- Table of values ---------- */
 for (const [key, label, v, hook] of TOKENS) {
+  if (label === '') continue;
   const tr = $('tokens').tBodies[0].insertRow();
   const th = document.createElement('th');
   tr.append(th);
@@ -445,7 +470,7 @@ const STATES = {
   caps: ['Caps Lock', { prompt: [PW, true, ''], caps: true }, 'The Caps Lock warning is the first status line.'],
   capswrong: ['Caps Lock + wrong password', { prompt: [PW, true, ''], caps: true, error: true }, 'Both lines show, in upstream\'s order: Caps Lock first, then the error.'],
   twofa: ['2FA prompt', { prompt: ['Verification code: ', true, ''] }, 'Example. Any prompt other than "Password" is shown as the PAM module sent it.'],
-  code: ['Visible code', { prompt: ['One-time code: ', false, '123 456'] }, 'Example. The module asks for text that may be seen, so there is nothing to hide and no eye button.'],
+  code: ['Visible code', { prompt: ['One-time code: ', false, '123 456'] }, 'Example. The module asks for text that may be seen, so it is not hidden. As upstream, the eye button is there too, and pressing it hides the text.'],
   message: ['PAM message, no field', { prompt: ['Place your finger on the fingerprint reader', false, null] }, 'Example. A PAM module sent text and does not ask for input, so there is no field. The words are the module\'s own.'],
   menu: ['Layout menu', { prompt: [PW, true, ''], dropdown: true }, 'Opens upward from the layout button. The current layout has the check mark.'],
 };
@@ -458,6 +483,7 @@ const CONTROLS = [
   ['screen', 'Screen', Object.entries(SCREENS).map(([k, v]) => [k, v[0]])],
   ['wall', 'Wallpaper', [['dark', 'Dark'], ['light', 'Light']]],
   ['blur', 'Field background (the blur is simulated)', [['yes', 'Frosted with blur'], ['no', 'Same without blur']]],
+  ['field', 'Field colours', [['light', 'Light, white text'], ['lighter', 'Lighter, dark text']]],
   ['scrim', 'Dark gradient behind the text', [['on', 'On'], ['off', 'Off']]],
   ['pill', 'Password pill', [['always', 'Always visible'], ['typing', 'Only while typing']]],
   ['avatar', 'Avatar', [['yes', 'Picture'], ['no', 'None']]],
@@ -498,7 +524,7 @@ for (const [name, title, opts] of CONTROLS) {
 let app, layout = 0, osk = false;
 function load(state) {
   const [, s] = STATES[state];
-  app = { prompt: [...s.prompt], hideable: s.prompt[1], error: !!s.error, authenticating: !!s.authenticating, caps: !!s.caps, dropdown: !!s.dropdown };
+  app = { prompt: [...s.prompt], error: !!s.error, authenticating: !!s.authenticating, caps: !!s.caps, dropdown: !!s.dropdown };
 }
 function check(name, value) {
   ui[name] = value;
@@ -530,6 +556,7 @@ function render() {
   show('face', ui.avatar === 'yes'); show('noface', ui.avatar === 'no');
 
   screen_.classList.toggle('blur', ui.blur === 'yes');
+  screen_.classList.toggle('alt', ui.field === 'lighter');
   show('pill', showPill); show('message', !showPill);
   $('message').textContent = field ? placeholder(text).trim() : text.trim();
   $('pill').classList.toggle('off', app.authenticating);
@@ -538,10 +565,10 @@ function render() {
   $('field').style.flexDirection = value ? 'row-reverse' : 'row';
   $('field').style.justifyContent = value ? 'flex-end' : 'flex-start';
   show('caret', !app.authenticating);
-  const eye = app.hideable && !!value;
+  const eye = !!value;
   $('pill').classList.toggle('witheye', eye); show('eye', eye);
   show('eyeopen', secret); show('eyeshut', !secret);
-  $('eye').setAttribute('aria-label', secret ? 'Show password' : 'Hide password');
+  $('eye').setAttribute('aria-label', secret ? 'Show text' : 'Hide text');
 
   show('caps', field && app.caps && !app.authenticating);
   show('auth', app.authenticating);
@@ -571,13 +598,14 @@ function render() {
 }
 
 function contrast() {
-  const rows = [...CONTRAST[`${ui.wall}/${ui.scrim}`], ...FIELD[`${ui.wall}/${ui.scrim}`][ui.blur]].sort((a, b) => a[1] - b[1]);
-  const head = `${ui.wall === 'dark' ? 'Dark' : 'Light'} wallpaper, gradient ${ui.scrim}, field ${ui.blur === 'yes' ? 'with' : 'without'} blur`;
+  const alt = ui.field === 'lighter', saved = alt ? FIELD_ALT : FIELD;
+  const rows = [...CONTRAST[`${ui.wall}/${ui.scrim}`], ...saved[`${ui.wall}/${ui.scrim}`][ui.blur]].sort((a, b) => a[1] - b[1]);
+  const head = `${ui.wall === 'dark' ? 'Dark' : 'Light'} wallpaper, gradient ${ui.scrim}, ${alt ? 'lighter field with dark text' : 'light field with white text'}, ${ui.blur === 'yes' ? 'with' : 'without'} blur`;
   const r = n => n.toFixed(2);
   const bad = rows.filter(x => x[1] < (x[2] ? 3 : 4.5));
   const weakest = list => [false, true].map(big => list.find(x => x[2] === big && !/icon|eye|edge/i.test(x[0])))
     .map(x => `"${x[0]}" at ${r(x[1])}:1 (${x[2] ? 'large' : 'small'} text)`).join(' and ');
-  const white = [...CONTRAST['white/on'], ...FIELD['white/on'][ui.blur]].sort((a, b) => a[1] - b[1]);
+  const white = [...CONTRAST['white/on'], ...saved['white/on'][ui.blur]].sort((a, b) => a[1] - b[1]);
   $('weakest').textContent = `${head}: the weakest are ${weakest(rows)}. `
     + (bad.length ? `Below target: ${bad.map(x => x[0]).join(', ')}. ` : 'Everything meets its target. ')
     + `On a plain white wallpaper, the worst case, with the gradient on: ${weakest(white)}.`;
