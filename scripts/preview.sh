@@ -49,7 +49,7 @@ fi
 (($# <= 1)) || die "usage: scripts/preview.sh [binary]"
 binary=$(realpath -e -- "${1:-$up/target/release/cosmic-greeter}") || die "the binary is missing. Run: just build"
 [[ -f $binary && -x $binary ]] || die "$binary is not a program"
-for cmd in cosmic-bg dbus-run-session setsid awk; do
+for cmd in cosmic-bg dbus-run-session setsid awk pgrep; do
     command -v "$cmd" >/dev/null || die "$cmd is not installed"
 done
 [[ -n ${WAYLAND_DISPLAY-} && -n ${XDG_RUNTIME_DIR-} ]] || die "run this from a terminal in your COSMIC session"
@@ -58,21 +58,31 @@ real=$(realpath -e -- "$WAYLAND_DISPLAY") || die "$WAYLAND_DISPLAY does not exis
 [[ -S $real ]] || die "$real is not a socket"
 
 tmp=
+# True while the group is ours. Once all its processes are gone, the system can reuse the number.
+# shellcheck disable=SC2317 # called by cleanup
+group_is_ours() {
+    local pid
+    [[ $(jobs -pr) != "$1" ]] || return 0
+    # The first process is gone, but others may be left. They have our directory in their environment.
+    for pid in $(pgrep -g "$1"); do
+        ! grep -qszxF -- "XDG_RUNTIME_DIR=$tmp/run" "/proc/$pid/environ" || return 0
+    done
+    return 1
+}
 # shellcheck disable=SC2317 # called by the trap
 cleanup() {
     trap '' INT TERM HUP
     # Not a variable set after the start: Ctrl+C could come between the two.
     local group=${!-}
-    if [[ -n $group ]]; then
-        # The preview runs in its own process group, so this reaches nothing else.
+    if [[ -n $group ]] && group_is_ours "$group"; then
         # The plain PID covers a Ctrl+C before setsid has made the group.
-        kill -TERM "$group" 2>/dev/null || true
+        [[ $(jobs -pr) != "$group" ]] || kill -TERM "$group" 2>/dev/null || true
         kill -TERM -- "-$group" 2>/dev/null || true
         for _ in {1..30}; do
-            kill -0 -- "-$group" 2>/dev/null || break
+            group_is_ours "$group" || break
             sleep 0.1
         done
-        kill -KILL -- "-$group" 2>/dev/null || true
+        ! group_is_ours "$group" || kill -KILL -- "-$group" 2>/dev/null || true
         wait "$group" 2>/dev/null || true
     fi
     [[ -z $tmp ]] || rm -rf -- "$tmp"
