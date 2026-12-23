@@ -57,3 +57,10 @@ Newest last. Add a new entry when a decision changes; do not rewrite old ones.
 - **Decision:** one patch, only in `src/locker.rs`: the view, and the code that sizes its surface. Upstream's widgets, PAM text and messages stay. The surface covers the whole screen and follows size changes while locked. Only the password field is marked for blur. The picture for users without one is drawn in the code, because COSMIC's icon theme has none.
 - **Why:** a small patch is easier to review and to move to a new upstream version. Marking the whole surface would blur the whole wallpaper.
 - **Consequence:** the maintainer accepts two limits: text is faint on light wallpapers, because the gradients are at half strength, and the on-screen keyboard covers the password field, because it stays at the bottom.
+
+## 9. The login screen may change its look, not its behaviour
+
+- **Context:** this updates decision 7, which kept the login screen stock. The lock screen patch works on a laptop, and the login screen, in the same binary, still looks different.
+- **Decision:** the login screen gets the look of the lock screen. How it behaves stays as upstream. The maintainer approves a mockup, `docs/mockup-login.html`, before any code is written. Agents never install a build; the maintainer may, after a good preview.
+- **Why:** both screens should look alike. A broken login screen can lock people out, so its behaviour stays untouched and a person decides about every install.
+- **Consequence:** rules 3 and 4 in `AGENTS.md` change. Patches may touch the view in `src/greeter.rs`. Until such a patch exists and is installed, the login screen stays stock.

@@ -8,7 +8,7 @@ Read `STATE.md` first: it says what is true now and what comes next.
 
 - `STATE.md`: current state and next actions, no history
 - `DECISIONS.md`: technical decisions and why
-- `docs/`: `mockup.html`, the design reference for the lock screen
+- `docs/`: `mockup.html`, the design reference for the lock screen; `mockup-login.html`, the proposed design for the login screen
 - `INSTALL.md`: build, preview, install and undo, for users
 - `upstream.pin`: upstream URL and full commit hash
 - `patches/`: the patch series; written by `just export`, not by hand
@@ -17,14 +17,14 @@ Read `STATE.md` first: it says what is true now and what comes next.
 - `packages.txt`: build packages, also used by CI
 - `.github/workflows/build.yml`: CI build on Ubuntu 26.04
 - `.githooks/pre-commit`: size caps and no binaries
-- `upstream/`: generated clone, not in git; the lock screen is `src/locker.rs`
+- `upstream/`: generated clone, not in git; the lock screen is `src/locker.rs`, the login screen is `src/greeter.rs`
 
 ## Rules
 
 1. **Never submit AI-assisted work upstream.** Upstream's pull request template requires "I have not included any LLM (also known as AI) generated content in this PR". Do not open upstream PRs, issues or comments, and do not prepare text or patches for them. The maintainer writes upstream PRs by hand.
 2. **Never weaken security.** Do not change PAM or session-lock behaviour. A crash or error must leave the session locked. See `SECURITY.md`.
-3. The same binary is the login greeter. Do not change how the greeter behaves.
-4. Never install a build or run upstream's `just install`. A broken greeter can lock people out.
+3. The same binary is the login greeter. You may change how the login screen looks, not how it behaves.
+4. Agents never install a build or run upstream's `just install`. The maintainer may install one after a good preview. A broken greeter can lock people out.
 5. The maintainer (Fernando) approves merges.
 6. Technical decisions go in `DECISIONS.md`: context, decision, why, consequence.
 7. Everything here is public. No secrets, personal data, private names or local paths, in files or commit messages.
