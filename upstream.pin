@@ -1,0 +1,4 @@
+# The upstream commit this repo's patches apply to. Read by scripts/.
+# cosmic-greeter 1.12.0. Always use the full 40-character hash.
+url=https://github.com/pop-os/cosmic-greeter.git
+commit=55719f95d277c1b2b00aee866dd4aa7ef2fb193e

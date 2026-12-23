@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Checks staged files: size caps and no binaries. Needs only sh and git.
+# Enable with: git config core.hooksPath .githooks
+
+max_doc=4096      # AGENTS.md and STATE.md are read in full by AI agents
+max_file=524288   # 512 KiB
+tab=$(printf '\t')
+
+list=$(git -c core.quotePath=false diff --cached --numstat --no-renames --no-ext-diff --no-textconv --diff-filter=d) || exit 1
+[ -n "$list" ] || exit 0
+
+fail=0
+refuse() {
+    printf 'pre-commit: %s\n' "$1" >&2
+    fail=1
+}
+
+while IFS=$tab read -r added _ path; do
+    # Fails for submodules (a nested clone, for example) and for odd file names.
+    if ! size=$(git cat-file -s ":0:$path" 2>/dev/null); then
+        refuse "$path: not a plain file, or an unsupported file name"
+        continue
+    fi
+    [ "$added" != - ] || refuse "$path: binary files are not allowed"
+    max=$max_file
+    case $path in AGENTS.md | STATE.md) max=$max_doc ;; esac
+    [ "$size" -le "$max" ] || refuse "$path: $size bytes, the limit is $max"
+done <<EOF
+$list
+EOF
+exit "$fail"

@@ -1,0 +1,45 @@
+# Decisions
+
+Newest last. Add a new entry when a decision changes; do not rewrite old ones.
+
+## 1. License: GPL-3.0-only
+
+- **Context:** the patches are derived from cosmic-greeter, whose sources are marked GPL-3.0-only.
+- **Decision:** the whole repo is GPL-3.0-only. `LICENSE` is upstream's file, byte for byte.
+- **Why:** patches to GPL code must stay under the GPL, and one license is simpler than two.
+- **Consequence:** scripts carry SPDX headers. Imported code must be compatible with GPL-3.0-only.
+
+## 2. A patch series, not a fork or a copy
+
+- **Context:** we change a small part of a project that keeps moving.
+- **Decision:** keep `git format-patch` files in `patches/`. Scripts clone upstream into `upstream/` (not in git), apply the series with `git am`, and export commits back.
+- **Why:** our changes stay small and easy to review, and moving to a new upstream version is explicit.
+- **Consequence:** contributors work in `upstream/` and must run `just export`. The scripts refuse to run when they could lose work.
+
+## 3. Pin upstream to 55719f95d277c1b2b00aee866dd4aa7ef2fb193e
+
+- **Context:** the target is Pop!_OS 26.04, whose apt candidate was reported as version 1.12.0 at this commit. Many installs still have `4a3a434efc25e4131f2e305323588d762afcdb96`.
+- **Decision:** pin the newer commit, by full hash, in `upstream.pin`.
+- **Why:** it adds `355fa9047a2cc5300a4addf2e76c5803d54a2cc2`, which clears the password prompt on unlock. The only other changes between the two are translations.
+- **Consequence:** builds are repeatable. Changing the pin is a reviewed change: edit `upstream.pin`, run `just setup`, fix what fails, build, export.
+
+## 4. No AI-assisted work goes upstream
+
+- **Context:** this repo accepts AI-assisted work. Upstream's pull request template requires "I have not included any LLM (also known as AI) generated content in this PR, including code, comments, and descriptions", and certification of the Developer Certificate of Origin.
+- **Decision:** nothing AI-assisted from this repo is ever submitted upstream. The maintainer writes upstream PRs by hand.
+- **Why:** submitting it would break upstream's rules and make a false statement.
+- **Consequence:** changes here may never reach upstream, so we carry the patches ourselves.
+
+## 5. Build with git-lfs and the git command
+
+- **Context:** upstream keeps `res/background.png` in Git LFS and compiles it into the binary. Without git-lfs the build passes but embeds a small text file instead of the image. Also, a dependency URL in upstream ends in `//`, and GitHub answers 404 to cargo's built-in git client for it.
+- **Decision:** setup requires git-lfs and enables it only in the config of the `upstream/` clone. `just build` sets `CARGO_NET_GIT_FETCH_WITH_CLI=true`.
+- **Why:** both problems are upstream's, and this avoids patching the source.
+- **Consequence:** building in `upstream/` without `just build` needs that variable too.
+
+## 6. Test builds in a virtual machine first
+
+- **Context:** the lock screen and the login greeter are the same binary, so a bad build can lock people out.
+- **Decision:** run builds in a Pop!_OS 26.04 virtual machine with snapshots before trying them on a real computer.
+- **Why:** a snapshot undoes a broken login or lock screen.
+- **Consequence:** the virtual machine must exist before feature work starts.

@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The image has no git yet, so this step downloads the files through the API.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install packages
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          # shellcheck disable=SC2046 # one word per package
+          apt-get install -y --no-install-recommends $(grep -v '^#' packages.txt)
+      - name: Fetch upstream and apply patches
+        run: just setup
+      - name: Build
+        run: just build

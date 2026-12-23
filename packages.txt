@@ -1,0 +1,16 @@
+# Packages needed to build, for Ubuntu/Pop!_OS 26.04. Used by CI.
+# Install: sudo apt-get install $(grep -v '^#' packages.txt)
+# rustup installs the Rust version named in upstream's rust-toolchain.toml.
+build-essential
+ca-certificates
+git
+git-lfs
+just
+libclang-dev
+libdav1d-dev
+libinput-dev
+libpam0g-dev
+libwayland-dev
+libxkbcommon-dev
+pkg-config
+rustup
