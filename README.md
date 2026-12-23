@@ -8,9 +8,9 @@ This is an independent project. It is not affiliated with System76 or Apple.
 
 **The patch works on one Pop!_OS 26.04 laptop, installed for one user.** The undo has not been confirmed on a real computer. [INSTALL.md](INSTALL.md) explains how to build it, preview it in a window, install it for one user and undo it. See also [STATE.md](STATE.md).
 
-The design is in [docs/mockup.html](docs/mockup.html).
+The design is in [docs/mockup.html](docs/mockup.html). It also shows proposed changes that the patch does not have yet.
 
-**The login screen is in progress.** It will get the same look. There is only a proposed design so far, in [docs/mockup-login.html](docs/mockup-login.html), and no code: the login screen is still the stock one.
+**The login screen is in progress.** It will get the same look. There is only a design so far, in [docs/mockup-login.html](docs/mockup-login.html), and no code: the login screen is still the stock one.
 
 ### Known limits
 

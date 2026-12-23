@@ -6,7 +6,8 @@ What is true now. No history: that is in git.
 
 - The lock screen patch is written and merged (pull request 3): one patch in `patches/`, only in `src/locker.rs`. PAM, locking, unlocking and the login screen are unchanged.
 - The design in `docs/mockup.html` is approved: field always visible at the bottom, gradients at half strength. The clock follows COSMIC's own 12 h or 24 h setting.
-- The login screen will get the same look; its behaviour stays as upstream (decision 9). The design, `docs/mockup-login.html`, waits for the maintainer's approval. No login screen code is written.
+- The login screen will get the same look; its behaviour stays as upstream (decision 9). The design in `docs/mockup-login.html` is approved, with the bottom buttons left and right. No login screen code is written.
+- Both mockups also show two proposed changes that wait for the maintainer's approval: a light, frosted password field without icon or ring, and a setting for each bottom button. The patch still has the old field and buttons.
 - `scripts/preview.sh` shows the lock screen in a window. `INSTALL.md` covers build, preview, install and undo.
 - Upstream is pinned to cosmic-greeter 1.12.0, commit `55719f95d277c1b2b00aee866dd4aa7ef2fb193e`.
 - `main` only takes squash-merged pull requests, and the `build` check must pass. Private vulnerability reporting is on.
@@ -38,6 +39,6 @@ In headless desktops with software rendering, on Debian 13:
 
 ## Next actions
 
-1. The maintainer approves the login screen mockup or asks for changes, and picks the bottom buttons: left and right, or all in one row.
-2. After approval: write the patch for the view in `upstream/src/greeter.rs`.
+1. The maintainer approves the proposed field and button settings, or asks for changes. Open: white text on the light field is about 2:1 on light wallpapers, and the names and storage of the settings.
+2. Then write the patches: the view in `upstream/src/greeter.rs`, and the new field and settings in `upstream/src/locker.rs`.
 3. When `cosmic-greeter` updates: move the pin and build again, or undo the install (`INSTALL.md`).
