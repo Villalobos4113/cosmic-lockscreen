@@ -26,6 +26,10 @@ export:
 build:
     just --justfile {{quote(upstream / 'justfile')}} --working-directory {{quote(upstream)}} build-release --locked
 
+# Run the unit tests of upstream/ as it is now
+test:
+    cd {{quote(upstream)}} && cargo test --locked --lib
+
 # Build the login screen preview, for scripts/preview.sh --login
 build-preview:
     cd {{quote(upstream)}} && cargo build --release --locked --example preview
