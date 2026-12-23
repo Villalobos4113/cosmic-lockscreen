@@ -92,7 +92,7 @@ li ul { margin-top: 8px; padding-left: 20px; }
 body.locked { overflow: hidden; }
 
 /* ---------- The mock screen. Every --t-* value comes from TOKENS below. ----------
-   Only what iced can draw: fills, linear gradients, radius, borders, icons, text. One exception: the blur, see .blur. */
+   Only what iced can draw: fills, linear gradients, radius, borders, icons, text. */
 #screen {
   position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; user-select: none; -webkit-user-select: none;
   font-family: "Open Sans", "Noto Sans", system-ui, sans-serif; font-size: var(--t-body-size); line-height: var(--t-body-line);
@@ -126,8 +126,6 @@ body.locked { overflow: hidden; }
   background: var(--t-pill-fill); border-radius: calc(var(--t-pill-h) / 2);
 }
 #pill.witheye { padding-right: var(--t-eye-pad); }
-/* The one thing here that iced does not draw: a simulation of the blur that cosmic-comp may add behind the field. */
-.blur #pill { -webkit-backdrop-filter: blur(var(--t-blur)); backdrop-filter: blur(var(--t-blur)); }
 #pill > .box32 { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 16px; }
 #pill > button.box32:hover { background: var(--t-btn-hover); }
 #field { flex: 1; min-width: 0; height: var(--t-field-line); line-height: var(--t-field-line); overflow: hidden; white-space: pre; text-align: left; display: flex; }
@@ -181,7 +179,7 @@ body.locked { overflow: hidden; }
 
   <h2>Contrast</h2>
   <p class="box"><b>On light wallpapers this design misses the contrast targets.</b> With the approved gradient on the light wallpaper, the error is 1.86:1, the clock 1.95, the date 2.26, the battery 2.37, the name 2.43 and the Caps Lock warning 2.84. On plain white the error is 1.57 and the clock 1.67. The weaker gradient is the maintainer's choice; the first, stronger one met every target. Weak text on light wallpapers is a limit the maintainer accepts.</p>
-  <p class="box"><b>The white text in the light field is also hard to read there. This limit is accepted too.</b> The placeholder and the typed text are 2.44 on the light wallpaper and 2.12 on plain white. The dark field of the installed patch has 5.51 and 4.89 for the placeholder. The field's edge, with no border, is 1.13 on the light wallpaper, 1.10 on plain white and 1.32 on the dark one; the target is 3. Its weakest parts can hardly be seen on any of them (1.06, 1.07 and 1.08). The maintainer chose this weak fill and accepts the weaker edge. On the dark wallpaper all text passes, except the dots while checking (3.78), which libcosmic dims. These numbers are without blur; the blur changes them very little.</p>
+  <p class="box"><b>The white text in the light field is also hard to read there. This limit is accepted too.</b> The placeholder and the typed text are 2.44 on the light wallpaper and 2.12 on plain white. The dark field of the installed patch has 5.51 and 4.89 for the placeholder. The field's edge, with no border, is 1.13 on the light wallpaper, 1.10 on plain white and 1.32 on the dark one; the target is 3. Its weakest parts can hardly be seen on any of them (1.06, 1.07 and 1.08). The maintainer chose this weak fill and accepts the weaker edge. On the dark wallpaper all text passes, except the dots while checking (3.78), which libcosmic dims.</p>
   <p id="weakest" class="box"></p>
   <p class="soft">Measured from rendered pixels in Chromium with Open Sans: the text is hidden, the lightest pixel behind its box is taken (in the field: the pixel closest to the text colour), and the WCAG 2 ratio is worked out against the text colour. The field's edge compares pixels 3 px inside and 3 px outside, all around it. Target: 4.5 for small text, 3 for the clock, the date, icons and the edge. These are saved results, not live ones; measure again after changing a value.</p>
   <table id="ratios"><thead></thead><tbody></tbody></table>
@@ -201,7 +199,7 @@ body.locked { overflow: hidden; }
     <li><b>The eye comes and goes.</b> It shows once something is typed, on any PAM prompt. As upstream, that includes prompts whose text may be seen, such as a one-time code. Focus and cursor belong to the field, which is found again by its id, so they stay when the icon is added or removed. The height does change: 32 px of icon against 19.6 px of text. The two paddings in the table keep it at 40 px and keep the text in place.</li>
     <li><b>Shown stays shown.</b> As upstream, if someone shows the password and then deletes it all, the next text is still shown. The eye is then gone until the first character is typed.</li>
     <li><b>Placeholder.</b> "Enter Password" replaces only the prompt "Password", with or without a colon and spaces around it. Everything else is PAM's own text, so other languages and other questions are never hidden.</li>
-    <li><b>Blur.</b> The blur here is a simulation in the browser. On a computer the patch only marks the field, and cosmic-comp may blur what is behind it. This is not confirmed on a real screen, so the fill is the same with and without it. The marked shape has corners of 16 px, fixed in <code>src/common.rs</code>, and the field has 20 px. That file is not changed, so small blurred corners may show. This is accepted.</li>
+    <li><b>No blur.</b> The patch draws no blur behind the field, only the white fill.</li>
     <li><b>Buttons that are off.</b> They are not added to the row, so there is no gap.</li>
     <li><b>Settings file.</b> One file for both screens will hold the button settings: <code>/etc/cosmic-lockscreen.conf</code>. It does not exist yet. If it is missing or broken, the defaults will apply. The names of the settings inside it are still open.</li>
     <li><b>What is lost when a button is off.</b>
@@ -340,8 +338,7 @@ const TOKENS = [
   ['pill-h', 'Height (radius is half)', 40, 'with the eye: its 32 px plus 4 px above and below; without: 19.6 px of text plus 10.2'],
   ['pill-pad', 'Padding, left; and right without the eye', 16, 'padding([10.2, 16.0]), so that the height is still 40'],
   ['eye-pad', 'Padding, right, with the eye', 8, 'padding: top 4, right 8, bottom 4, left 16'],
-  ['pill-fill', 'Fill, no border', [255, 255, 255, 0.10], 'theme::TextInput::Custom, Appearance.background, border_width 0. The same with and without blur'],
-  ['blur', 'Blur, simulated in this page', 16, 'A guess: cosmic-comp takes the strength from the theme'],
+  ['pill-fill', 'Fill, no border', [255, 255, 255, 0.10], 'theme::TextInput::Custom, Appearance.background, border_width 0'],
   ['field-line', 'Text line height', 20, 'default 1.4 at 14 px (19.6)'],
   ['placeholder', 'Placeholder', W, 'Appearance.placeholder_color; "Enter Password" or the PAM prompt'],
   ['disabled', 'Text and icons while checking', [151, 151, 151, 1], 'Not a choice: libcosmic mixes white with the theme component.base, half each'],
@@ -385,23 +382,13 @@ const CONTRAST = /*CONTRAST*/{
   "light/off": [["Clock", 1.18, true, "laptop"], ["Date", 1.19, true, "large"], ["Name", 1.19, false, "laptop"], ["Battery", 1.2, false, "large"], ["Icons", 1.2, true, "large"], ["Prompt or message", 1.2, false, "large"], ["Error", 1.21, false, "portrait"], ["Authenticating", 1.22, false, "large"], ["Caps Lock warning", 1.22, false, "large"], ["Layout name", 4.17, false, "laptop"], ["Menu item", 7.46, false, "laptop"]],
   "white/on": [["Error", 1.57, false, "laptop"], ["Clock", 1.67, true, "laptop"], ["Date", 1.92, true, "laptop"], ["Battery", 2.01, false, "laptop"], ["Icons", 2.01, true, "laptop"], ["Name", 2.07, false, "laptop"], ["Prompt or message", 2.32, false, "laptop"], ["Authenticating", 2.38, false, "laptop"], ["Caps Lock warning", 2.38, false, "laptop"], ["Layout name", 6.01, false, "laptop"], ["Menu item", 7.46, false, "laptop"]]
 }/*END*/;
-/* The field, with ("yes") and without ("no") the simulated blur. */
+/* The field. */
 const FIELD = /*FIELD*/{
-  "dark/on": {
-    "yes": [["Field edge, weakest point", 1.09, true, "portrait"], ["Field edge, middle value", 1.3, true, "portrait"], ["Password dots while checking", 3.84, false, "large"], ["Eye button while checking", 3.84, true, "large"], ["Placeholder", 11.21, false, "large"], ["Password dots", 11.21, false, "large"], ["Eye button", 11.21, true, "large"], ["Typed visible text", 11.21, false, "large"]],
-    "no": [["Field edge, weakest point", 1.08, true, "portrait"], ["Field edge, middle value", 1.32, true, "portrait"], ["Eye button while checking", 3.73, true, "large"], ["Password dots while checking", 3.78, false, "large"], ["Eye button", 10.91, true, "large"], ["Placeholder", 11.04, false, "large"], ["Password dots", 11.04, false, "large"], ["Typed visible text", 11.04, false, "large"]] },
-  "dark/off": {
-    "yes": [["Field edge, weakest point", 1.0, true, "portrait"], ["Field edge, middle value", 1.33, true, "portrait"], ["Password dots while checking", 2.97, false, "large"], ["Eye button while checking", 2.97, true, "large"], ["Placeholder", 8.66, false, "large"], ["Password dots", 8.66, false, "large"], ["Eye button", 8.66, true, "large"], ["Typed visible text", 8.66, false, "large"]],
-    "no": [["Field edge, weakest point", 1.01, true, "portrait"], ["Field edge, middle value", 1.34, true, "portrait"], ["Eye button while checking", 2.88, true, "large"], ["Password dots while checking", 2.92, false, "large"], ["Eye button", 8.41, true, "large"], ["Placeholder", 8.54, false, "large"], ["Password dots", 8.54, false, "large"], ["Typed visible text", 8.54, false, "large"]] },
-  "light/on": {
-    "yes": [["Eye button while checking", 1.0, true, "laptop"], ["Field edge, weakest point", 1.01, true, "portrait"], ["Field edge, middle value", 1.13, true, "large"], ["Password dots while checking", 1.14, false, "portrait"], ["Placeholder", 2.46, false, "large"], ["Password dots", 2.46, false, "large"], ["Typed visible text", 2.46, false, "large"], ["Eye button", 2.47, true, "large"]],
-    "no": [["Eye button while checking", 1.01, true, "laptop"], ["Field edge, weakest point", 1.06, true, "portrait"], ["Field edge, middle value", 1.13, true, "large"], ["Password dots while checking", 1.13, false, "portrait"], ["Placeholder", 2.44, false, "large"], ["Password dots", 2.44, false, "large"], ["Eye button", 2.44, true, "large"], ["Typed visible text", 2.44, false, "large"]] },
-  "light/off": {
-    "yes": [["Field edge, weakest point", 1.0, true, "large"], ["Field edge, middle value", 1.02, true, "large"], ["Placeholder", 1.19, false, "large"], ["Password dots", 1.19, false, "large"], ["Typed visible text", 1.19, false, "large"], ["Eye button", 1.2, true, "large"], ["Eye button while checking", 1.96, true, "laptop"], ["Password dots while checking", 2.37, false, "portrait"]],
-    "no": [["Field edge, weakest point", 1.01, true, "large"], ["Field edge, middle value", 1.02, true, "large"], ["Placeholder", 1.18, false, "large"], ["Password dots", 1.18, false, "large"], ["Typed visible text", 1.18, false, "large"], ["Eye button", 1.19, true, "large"], ["Eye button while checking", 1.96, true, "laptop"], ["Password dots while checking", 2.36, false, "portrait"]] },
-  "white/on": {
-    "yes": [["Field edge, weakest point", 1.07, true, "laptop"], ["Field edge, middle value", 1.1, true, "laptop"], ["Password dots while checking", 1.36, false, "laptop"], ["Eye button while checking", 1.36, true, "laptop"], ["Placeholder", 2.12, false, "laptop"], ["Password dots", 2.12, false, "laptop"], ["Eye button", 2.12, true, "laptop"], ["Typed visible text", 2.12, false, "laptop"]],
-    "no": [["Field edge, weakest point", 1.07, true, "laptop"], ["Field edge, middle value", 1.1, true, "laptop"], ["Eye button while checking", 1.35, true, "laptop"], ["Password dots while checking", 1.36, false, "laptop"], ["Placeholder", 2.12, false, "laptop"], ["Password dots", 2.12, false, "laptop"], ["Eye button", 2.12, true, "laptop"], ["Typed visible text", 2.12, false, "laptop"]] }
+  "dark/on": [["Field edge, weakest point", 1.08, true, "portrait"], ["Field edge, middle value", 1.32, true, "portrait"], ["Eye button while checking", 3.73, true, "large"], ["Password dots while checking", 3.78, false, "large"], ["Eye button", 10.91, true, "large"], ["Placeholder", 11.04, false, "large"], ["Password dots", 11.04, false, "large"], ["Typed visible text", 11.04, false, "large"]],
+  "dark/off": [["Field edge, weakest point", 1.01, true, "portrait"], ["Field edge, middle value", 1.34, true, "portrait"], ["Eye button while checking", 2.88, true, "large"], ["Password dots while checking", 2.92, false, "large"], ["Eye button", 8.41, true, "large"], ["Placeholder", 8.54, false, "large"], ["Password dots", 8.54, false, "large"], ["Typed visible text", 8.54, false, "large"]],
+  "light/on": [["Eye button while checking", 1.01, true, "laptop"], ["Field edge, weakest point", 1.06, true, "portrait"], ["Field edge, middle value", 1.13, true, "large"], ["Password dots while checking", 1.13, false, "portrait"], ["Placeholder", 2.44, false, "large"], ["Password dots", 2.44, false, "large"], ["Eye button", 2.44, true, "large"], ["Typed visible text", 2.44, false, "large"]],
+  "light/off": [["Field edge, weakest point", 1.01, true, "large"], ["Field edge, middle value", 1.02, true, "large"], ["Placeholder", 1.18, false, "large"], ["Password dots", 1.18, false, "large"], ["Typed visible text", 1.18, false, "large"], ["Eye button", 1.19, true, "large"], ["Eye button while checking", 1.96, true, "laptop"], ["Password dots while checking", 2.36, false, "portrait"]],
+  "white/on": [["Field edge, weakest point", 1.07, true, "laptop"], ["Field edge, middle value", 1.1, true, "laptop"], ["Eye button while checking", 1.35, true, "laptop"], ["Password dots while checking", 1.36, false, "laptop"], ["Placeholder", 2.12, false, "laptop"], ["Password dots", 2.12, false, "laptop"], ["Eye button", 2.12, true, "laptop"], ["Typed visible text", 2.12, false, "laptop"]]
 }/*END*/;
 
 const rgba = c => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3]})`;
@@ -457,7 +444,6 @@ const CONTROLS = [
   ['state', 'State', Object.entries(STATES).map(([k, v]) => [k, v[0]])],
   ['screen', 'Screen', Object.entries(SCREENS).map(([k, v]) => [k, v[0]])],
   ['wall', 'Wallpaper', [['dark', 'Dark'], ['light', 'Light']]],
-  ['blur', 'Field background (the blur is simulated)', [['yes', 'Frosted with blur'], ['no', 'Same without blur']]],
   ['scrim', 'Dark gradient behind the text', [['on', 'On'], ['off', 'Off']]],
   ['pill', 'Password pill', [['always', 'Always visible'], ['typing', 'Only while typing']]],
   ['avatar', 'Avatar', [['yes', 'Picture'], ['no', 'None']]],
@@ -529,7 +515,6 @@ function render() {
   $('avatar').className = ui.avatar === 'yes' ? '' : 'none';
   show('face', ui.avatar === 'yes'); show('noface', ui.avatar === 'no');
 
-  screen_.classList.toggle('blur', ui.blur === 'yes');
   show('pill', showPill); show('message', !showPill);
   $('message').textContent = field ? placeholder(text).trim() : text.trim();
   $('pill').classList.toggle('off', app.authenticating);
@@ -571,13 +556,13 @@ function render() {
 }
 
 function contrast() {
-  const rows = [...CONTRAST[`${ui.wall}/${ui.scrim}`], ...FIELD[`${ui.wall}/${ui.scrim}`][ui.blur]].sort((a, b) => a[1] - b[1]);
-  const head = `${ui.wall === 'dark' ? 'Dark' : 'Light'} wallpaper, gradient ${ui.scrim}, ${ui.blur === 'yes' ? 'with' : 'without'} blur`;
+  const rows = [...CONTRAST[`${ui.wall}/${ui.scrim}`], ...FIELD[`${ui.wall}/${ui.scrim}`]].sort((a, b) => a[1] - b[1]);
+  const head = `${ui.wall === 'dark' ? 'Dark' : 'Light'} wallpaper, gradient ${ui.scrim}`;
   const r = n => n.toFixed(2);
   const bad = rows.filter(x => x[1] < (x[2] ? 3 : 4.5));
   const weakest = list => [false, true].map(big => list.find(x => x[2] === big && !/icon|eye|edge/i.test(x[0])))
     .map(x => `"${x[0]}" at ${r(x[1])}:1 (${x[2] ? 'large' : 'small'} text)`).join(' and ');
-  const white = [...CONTRAST['white/on'], ...FIELD['white/on'][ui.blur]].sort((a, b) => a[1] - b[1]);
+  const white = [...CONTRAST['white/on'], ...FIELD['white/on']].sort((a, b) => a[1] - b[1]);
   $('weakest').textContent = `${head}: the weakest are ${weakest(rows)}. `
     + (bad.length ? `Below target: ${bad.map(x => x[0]).join(', ')}. ` : 'Everything meets its target. ')
     + `On a plain white wallpaper, the worst case, with the gradient on: ${weakest(white)}.`;
