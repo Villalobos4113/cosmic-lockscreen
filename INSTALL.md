@@ -31,11 +31,13 @@ scripts/preview.sh
 
 Unlock with your real password. To leave without it, close the window or press Ctrl+C in the terminal. Check that:
 
-- a wrong password shows the error and stays locked
+- a wrong password shows the error and stays locked. This is a real failed attempt: it counts if your system limits failed attempts
 - the right password unlocks, and the window closes
 - the Caps Lock warning, the layout menu and the show-password button work
 
 Network, battery, suspend and fingerprint do not work in the preview.
+
+Known limit: the on-screen keyboard is expected to cover the password field in this layout. It appears over the stock lock screen on a real laptop, but this is still to be confirmed with this build. A physical keyboard still works.
 
 ## 4. Before installing
 
@@ -90,6 +92,10 @@ sudo systemctl restart cosmic-greeter
 ## What is untested
 
 Tested only in a headless desktop with software rendering, on Debian: the preview script with the stock and the patched lock screen, a wrong and the right password, Ctrl+C, closing the window, and that the compositor stays locked after a crash.
+
+Tested only in another headless compositor, not in COSMIC: changing the size and scale of the screen while locked, and two screens.
+
+Not checked: how the blur behind the password field looks, the battery and Wi-Fi icons with real hardware, switching to another keyboard layout and typing with it, and the on-screen keyboard over this build.
 
 Read in the source code, but not run: `cosmic-session` starting your copy, and starting it again after `pkill`.
 

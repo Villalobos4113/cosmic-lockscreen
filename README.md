@@ -12,7 +12,8 @@ The design is in [docs/mockup.html](docs/mockup.html).
 
 ### Known limits
 
-- The on-screen keyboard may cover the password field.
+- The on-screen keyboard is expected to cover the password field in this layout. This is still to be confirmed with this build. A physical keyboard still works.
+- On screens lower than about 515 logical pixels, the avatar overlaps the clock.
 - On light wallpapers, most text is below the usual contrast targets. The mockup has the numbers.
 - Untested on real hardware. [INSTALL.md](INSTALL.md#what-is-untested) lists what has not been run.
 
