@@ -182,7 +182,7 @@ cleanup() {
 }
 
 try() {
-    local binary=$1 f
+    local binary=$1 f h='[0123456789abcdef]'
     # First next to the old install, which stays as it is until everything is checked.
     rm -rf "$new"
     made_new=1
@@ -207,7 +207,9 @@ try() {
     sync
     # They are about old installs. An old login screen that still runs can only make marks with its own id.
     # Only names with an id in them are ours, and never a directory. The new id is not among them.
-    for f in "$marks".????????-????-????-????-????????????.{started,worked}; do
+    h=$h$h$h$h
+    # shellcheck disable=SC2231 # $h is a pattern
+    for f in "$marks".$h$h-$h-$h-$h-$h$h$h.{started,worked}; do
         [[ -d $f && ! -L $f ]] || rm -f "$f"
     done
     rm -rf "$dest"
@@ -276,7 +278,10 @@ keep() {
     check_files "$dest"
     check_marks
     undo_dir=
-    remove_drop_in "$run_dir"
+    remove_drop_in "$run_dir" || true
+    ! there "$run_dir/$name" ||
+        die "the new login screen IS permanent. Only the file of the trial could not be removed: $run_dir/$name" \
+            "This needs no action: a reboot removes it."
     cat <<MSG
 The new login screen is permanent. After an update of cosmic-greeter, the stock one shows.
 To go back (this closes all open desktop sessions):   sudo $dest/undo

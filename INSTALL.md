@@ -331,7 +331,7 @@ Run `git pull`, then repeat the version check in [part 1](#1-files-and-packages)
 | `keep`: "there is no trial from this boot" | The computer has rebooted. Start again at [Trial](#trial) |
 | `keep`: "nobody has logged in through the new login screen" | Save your work, log out, and log in through the new one. If the stock one shows, do steps 2 to 4 of the trial. Then `keep` |
 | `keep`: "its last start did not end with a login" | Save your work, log out, and log in through the new one. Then `keep`. If the stock one shows, run `try` again |
-| Another error from `keep` | Read it. If you came from a trial, nothing was made permanent, except when it says "MAY BE PERMANENT", or when `keep` was interrupted at its very end. Then, or if you are not sure, run the undo |
+| Another error from `keep` | Read it. If it says "IS permanent", `keep` worked, and there is nothing to do: a reboot removes the file that is left. If not, and you came from a trial, nothing was made permanent, except when it says "MAY BE PERMANENT", or when `keep` was interrupted at its very end. Then, or if you are not sure, run the undo |
 | The undo says that something else is in a folder | It is not ours, so the undo left it there. It can also have the name of one of our files, for example a folder with that name. If the undo does not report an error too, the stock login screen is back all the same |
 | The undo: "this did not work completely" | The lines above it say what stayed. The login screen is restarted all the same, if `cosmic-greeter` is the one in use |
 

@@ -49,9 +49,13 @@ main() {
         remove "$d" cosmic-greeter-macos greetd.toml built-for id sums check undo
     done
     # The marks. Only names with the id of an install in them are ours, and never a directory.
-    for f in /run/cosmic-greeter/cosmic-login.????????-????-????-????-????????????.*; do
-        case $f in *.started | *.worked) ;; *) continue ;; esac
-        { [ -d "$f" ] && [ ! -L "$f" ]; } || rm -f "$f" || status=1
+    h='[0123456789abcdef]'
+    h=$h$h$h$h
+    marks=/run/cosmic-greeter/cosmic-login.$h$h-$h-$h-$h-$h$h$h
+    for f in $marks.started $marks.worked; do
+        # Without a match, this is the pattern itself, and too long for rm.
+        [ -L "$f" ] || { [ -e "$f" ] && [ ! -d "$f" ]; } || continue
+        rm -f "$f" || status=1
     done
     if [ "$status" = 0 ]; then
         echo "Removed."

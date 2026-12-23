@@ -12,11 +12,13 @@ for f in cosmic-greeter-macos bin/cosmic-greeter greetd.toml built-for id sums c
         exit 1
     fi
 done
-# The login screen is not root, and for root -r and -x say little. "bin/." also follows a link.
-closed=$(find .. . bin/. cosmic-greeter-macos bin/cosmic-greeter -maxdepth 0 \
-    \( -type d ! -perm -001 -o ! -type d ! -perm -005 \) 2>&1)
-if [ -n "$closed" ]; then
-    echo "in $PWD, only root can use:" "$closed"
+# As the user of the login screen, because root can read everything. Not runuser: it opens a PAM session.
+# The full paths, so that the directories above count too.
+# shellcheck disable=SC2016 # for the inner sh
+if ! denied=$(timeout -k 1 5 setpriv --reuid cosmic-greeter --regid cosmic-greeter --init-groups \
+    sh -c 'for f; do [ -r "$f" ] && [ -x "$f" ] || { echo "$f"; exit 1; }; done' \
+    sh "$PWD/cosmic-greeter-macos" "$PWD/bin/cosmic-greeter" 2>&1); then
+    echo "the user cosmic-greeter cannot read and run our programs, or the test failed: ${denied:-no answer}"
     exit 1
 fi
 built=$(cat built-for)
