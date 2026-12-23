@@ -220,15 +220,16 @@ try() {
     undo_dir=
     cat <<MSG
 Installed as a trial: $binary_line
-Nothing has changed on the screen yet.
+Nothing has changed on the screen yet. Go on with the part "Trial" of INSTALL.md, step 2. In short:
 
-1. Save your work. The next step CLOSES ALL OPEN DESKTOP SESSIONS.
-2. Start the new login screen:   sudo systemctl restart cosmic-greeter
-3. Log in through it. If you like it, run:   sudo scripts/login.sh keep
+1. Everybody saves their work and logs out. The next step CLOSES ALL OPEN DESKTOP SESSIONS.
+2. On the text console (Ctrl+Alt+F3), start the new login screen:   sudo systemctl restart cosmic-greeter
+3. Test it and log in through it. Then test the undo ("Test the undo once"), and do the trial again.
+4. Only after that, to make it permanent:   sudo scripts/login.sh keep
 
-If the stock one shows instead, this tells why:   sudo journalctl -b -t cosmic-login
+To go back at any time, also from the text console:   sudo $dest/undo
 Without "keep", the login screen is stock again after a reboot.
-To go back at once, also from a text console (Ctrl+Alt+F3):   sudo $dest/undo
+If the stock one shows instead, this tells why:   sudo journalctl -b -t cosmic-login
 MSG
 }
 
