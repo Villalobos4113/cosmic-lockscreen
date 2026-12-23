@@ -12,8 +12,11 @@ for f in cosmic-greeter-macos bin/cosmic-greeter greetd.toml built-for id sums c
         exit 1
     fi
 done
-if [ ! -x cosmic-greeter-macos ]; then
-    echo "$PWD/cosmic-greeter-macos is not executable"
+# The login screen is not root, and for root -r and -x say little. "bin/." also follows a link.
+closed=$(find .. . bin/. cosmic-greeter-macos bin/cosmic-greeter -maxdepth 0 \
+    \( -type d ! -perm -001 -o ! -type d ! -perm -005 \) 2>&1)
+if [ -n "$closed" ]; then
+    echo "in $PWD, only root can use:" "$closed"
     exit 1
 fi
 built=$(cat built-for)
