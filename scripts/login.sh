@@ -60,11 +60,12 @@ version_of() {
 
 # Sets $version, or stops if the package is not the one the patches are for.
 check_package() {
-    local status changed
+    local installed changed
     read_pin
-    read -r status version < <(dpkg-query -W -f '${db:Status-Status} ${Version}\n' cosmic-greeter 2>/dev/null) ||
+    installed=$(dpkg-query -W -f '${db:Status-Status} ${Version}' cosmic-greeter 2>/dev/null) ||
         die "the version of the package cosmic-greeter is unknown"
-    [[ $status == installed && -n $version ]] || die "the package cosmic-greeter is not fully installed"
+    [[ $installed == "installed "?* ]] || die "the package cosmic-greeter is not fully installed"
+    version=${installed#installed }
     [[ $version == *"~${pin:0:7}" ]] ||
         die "the package cosmic-greeter is $version, but the patches are for commit ${pin:0:7}"
     # Reports files that are not as packaged. Settings files (c) may differ; the config is checked below.
@@ -163,7 +164,7 @@ loaded() {
 # shellcheck disable=SC2317 # called by the trap
 cleanup() {
     trap '' INT TERM HUP
-    rm -rf "$new"
+    [[ -z $made_new ]] || rm -rf "$new"
     [[ -n $undo_dir ]] || return 0
     { remove_drop_in "$undo_dir" && systemctl daemon-reload; } || true
     [[ $undo_dir != "$etc_dir" ]] || echo "The new login screen was not made permanent." >&2
@@ -173,6 +174,7 @@ try() {
     local binary=$1
     # First next to the old install, which stays as it is until everything is checked.
     rm -rf "$new"
+    made_new=1
     install -d -o root -g root -m 755 "$new" "$new/bin"
     install -o root -g root -m 755 "$binary" "$new/cosmic-greeter-macos"
     install -o root -g root -m 755 "$root/scripts/login/cosmic-greeter" "$new/bin/cosmic-greeter"
@@ -273,6 +275,7 @@ cd /
 # Not two at the same time, from any copy of this repository. "undo" uses the same lock.
 exec 9>/run/cosmic-login.lock
 flock -n 9 || die "another try, keep or undo is running"
+made_new=
 undo_dir=
 version=
 binary_line=
