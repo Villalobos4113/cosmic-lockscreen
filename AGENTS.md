@@ -15,9 +15,9 @@ Read `STATE.md` first: it says what is true now and what comes next.
 - `patches/`: the patch series; written by `just export`, not by hand. `0001`: the lock screen, the shared drawing code and the settings (`src/settings.rs`). `0002`: the login screen. `0003`: the login screen preview, an example program, not in the installed binary
 - `scripts/`: `setup-upstream.sh`, `export-patches.sh`, `preview.sh` (the lock screen, or with `--login` the login screen, in a window), `login.sh` (installs the login screen: `try`, `keep`), shared `lib.sh`
 - `scripts/login/`: files that `login.sh` installs: `check`, which the service runs before greetd and which decides between ours and stock; `cosmic-greeter`, the wrapper that falls back to stock; and `undo`
-- `justfile`: `setup`, `export`, `build`, `build-preview`
+- `justfile`: `setup`, `export`, `build`, `test` (the unit tests), `build-preview`
 - `packages.txt`: build packages, also used by CI
-- `.github/workflows/build.yml`: CI build on Ubuntu 26.04
+- `.github/workflows/build.yml`: CI on Ubuntu 26.04: `setup`, `build`, `test`, `build-preview`
 - `.githooks/pre-commit`: size caps and no binaries
 - `upstream/`: generated clone, not in git; the lock screen is `src/locker.rs`, the login screen is `src/greeter.rs`, the settings are `src/settings.rs`
 
@@ -37,7 +37,7 @@ Read `STATE.md` first: it says what is true now and what comes next.
 
 1. `just setup` puts `upstream/` at the pin with the patches applied. It refuses if there is work it could lose; do not use `--force` unless that work is disposable.
 2. Commit in `upstream/` on branch `cosmic-lockscreen`: one logical change per commit, no merges.
-3. `just build` must pass, and `just build-preview`.
+3. `just build`, `just test` and `just build-preview` must pass.
 4. `just export`, then review and commit the diff in `patches/`.
 5. Update `STATE.md` when the state or next actions change.
 
