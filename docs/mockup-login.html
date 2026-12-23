@@ -94,7 +94,7 @@ li ul { margin-top: 8px; padding-left: 20px; }
 body.locked { overflow: hidden; }
 
 /* ---------- The mock screen. Every --t-* value comes from TOKENS below. ----------
-   Only what iced can draw: fills, linear gradients, radius, borders, icons, text. One exception: the blur, see .blur. */
+   Only what iced can draw: fills, linear gradients, radius, borders, icons, text. */
 #screen {
   position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; user-select: none; -webkit-user-select: none;
   font-family: "Open Sans", "Noto Sans", system-ui, sans-serif; font-size: var(--t-body-size); line-height: var(--t-body-line);
@@ -128,8 +128,6 @@ body.locked { overflow: hidden; }
   background: var(--t-pill-fill); border-radius: calc(var(--t-pill-h) / 2);
 }
 #pill.witheye { padding-right: var(--t-eye-pad); }
-/* The one thing here that iced does not draw: a simulation of the blur that cosmic-comp may add behind the field. */
-.blur #pill, .blur #username { -webkit-backdrop-filter: blur(var(--t-blur)); backdrop-filter: blur(var(--t-blur)); }
 #pill > .box32 { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 16px; }
 #pill > button.box32:hover { background: var(--t-btn-hover); }
 .field { flex: 1; min-width: 0; height: var(--t-field-line); line-height: var(--t-field-line); overflow: hidden; white-space: pre; text-align: left; display: flex; }
@@ -208,7 +206,7 @@ body.locked { overflow: hidden; }
 
   <h2>What is new</h2>
   <p class="soft">What differs from the lock screen, and the new field, in logical pixels. The drawing reads these same values. Everything else, light text on light wallpapers included, is as in the lock screen mockup (<code>docs/mockup.html</code>). Theme colours are those of the default dark theme and follow the user's theme.</p>
-  <p class="box"><b>The white text in the field is hard to read on light wallpapers. The maintainer accepts this limit.</b> Measured from rendered pixels, on all four screens: with one status line or none, the placeholder and the typed text are 2.35 on the light wallpaper and 2.12 on plain white; the target is 4.5. With many PAM messages the field is higher up, where the gradient is weaker, and the placeholder falls to 1.82 and 1.62. On the dark wallpaper it is at least 8.32. The eye is at least 9.17 on the dark wallpaper, 2.44 on the light one and 2.12 on plain white. The field's edge is 1.32, 1.08 and 1.06; the target is 3 for both. The maintainer chose this weak fill and accepts the weaker edge. These numbers are without blur; the blur changes them very little.</p>
+  <p class="box"><b>The white text in the field is hard to read on light wallpapers. The maintainer accepts this limit.</b> Measured from rendered pixels, on all four screens: with one status line or none, the placeholder and the typed text are 2.35 on the light wallpaper and 2.12 on plain white; the target is 4.5. With many PAM messages the field is higher up, where the gradient is weaker, and the placeholder falls to 1.82 and 1.62. On the dark wallpaper it is at least 8.32. The eye is at least 9.17 on the dark wallpaper, 2.44 on the light one and 2.12 on plain white. The field's edge is 1.32, 1.08 and 1.06; the target is 3 for both. The maintainer chose this weak fill and accepts the weaker edge.</p>
   <table id="tokens">
     <thead><tr><th>Value</th><th>Setting</th><th>libcosmic hook</th></tr></thead>
     <tbody></tbody>
@@ -222,7 +220,7 @@ body.locked { overflow: hidden; }
     <li><b>The eye comes and goes.</b> It shows once something is typed, on any PAM prompt. As upstream, that includes prompts whose text may be seen, such as a one-time code. Focus and cursor belong to the field, which is found again by its id, so they stay when the icon is added or removed. The height does change: 32 px of icon against 19.6 px of text. The two paddings in the table keep it at 40 px and keep the text in place.</li>
     <li><b>Shown stays shown.</b> As upstream, if someone shows the password and then deletes it all, the next text is still shown. The eye is then gone until the first character is typed.</li>
     <li><b>Placeholder.</b> "Enter Password" replaces only the prompt "Password", with or without a colon and spaces around it. Everything else is PAM's own text, so other languages and other questions are never hidden.</li>
-    <li><b>Blur.</b> The blur here is a simulation in the browser. On a computer the patch only marks the field, and cosmic-comp may blur what is behind it. This is not confirmed on a real screen, so the fill is the same with and without it. The marked shape has corners of 16 px, fixed in <code>src/common.rs</code>, and the field has 20 px. That file is not changed, so small blurred corners may show. This is accepted.</li>
+    <li><b>No blur.</b> The patch draws no blur behind the field, only the white fill.</li>
     <li><b>User button: a lockout risk.</b> Hiding it also hides "Enter name manually...", so someone who is not in the list cannot log in, and with several users nobody can switch. So this setting has three values. <i>Automatic</i> (default) hides it only when the list has exactly one user, <i>always</i> shows it, <i>off</i> hides it. With an empty list automatic must show it, or nobody can log in. Computers with accounts that are not listed need <i>always</i>.</li>
     <li><b>Buttons that are off.</b> They are not added to their row, so there is no gap.</li>
     <li><b>Settings file.</b> One file for both screens will hold the button settings: <code>/etc/cosmic-lockscreen.conf</code>. It does not exist yet. If it is missing or broken, the defaults will apply. The names of the settings inside it are still open.</li>
@@ -242,7 +240,7 @@ body.locked { overflow: hidden; }
     <li><b>Accessibility menu.</b> This menu stays open after a choice, as upstream.</li>
     <li><b>Menus and dialogs.</b> As upstream, an open menu is hidden while a dialog is open and is back after Cancel.</li>
     <li><b>Dialogs.</b> They stay stock and are centred on the surface. Nothing dims the screen behind them. libcosmic also draws a soft shadow, which is left out here. The line break in the text comes from upstream's translation file.</li>
-    <li><b>Enter user name.</b> The plain <code>text_input</code> gets the same field style, without an eye, and the blur rectangle. Its placeholder stays "Username:". As upstream, Caps Lock and PAM messages are not shown there. For a name that is not in the list, upstream shows no avatar and no name afterwards either.</li>
+    <li><b>Enter user name.</b> The plain <code>text_input</code> gets the same field style, without an eye. Its placeholder stays "Username:". As upstream, Caps Lock and PAM messages are not shown there. For a name that is not in the list, upstream shows no avatar and no name afterwards either.</li>
     <li><b>Surface size.</b> The greeter also places its surface in <code>RepositionMenu</code>, which only moves it. With a full-screen surface that path must resize it too.</li>
     <li><b>Wallpaper.</b> Unlike the lock screen, the greeter draws it itself, in a surface under the menu.</li>
     <li><b>Without logind.</b> Suspend, restart and shut down are not shown, as upstream. The buttons that are left move to the right edge.</li>
@@ -401,11 +399,10 @@ const TOKENS = [
   ['bottom-h', 480],
   ['bottom-gradient', { stops: [[0, 0], [0.15, 0.035], [0.35, 0.14], [0.6, 0.285], [0.72, 0.335], [1, 0.36]] }],
   ['Password and user name field, also for the lock screen'],
-  ['pill-fill', [255, 255, 255, 0.10], 'Fill, no border', 'Appearance.background, border_width 0. The same with and without blur'],
+  ['pill-fill', [255, 255, 255, 0.10], 'Fill, no border', 'Appearance.background, border_width 0'],
   ['placeholder', W, 'Placeholder', 'Appearance.placeholder_color; "Enter Password", "Username:" or the PAM prompt'],
   ['pill-pad', 16, 'Padding, left; and right without the eye', 'padding([10.2, 16.0]), so that the height is still 40'],
   ['eye-pad', 8, 'Padding, right, with the eye', 'padding: top 4, right 8, bottom 4, left 16'],
-  ['blur', 16, 'Blur, simulated in this page', 'a guess: cosmic-comp takes the strength from the theme'],
   ['Status text'],
   ['bottom-pad', 65, 'Space under the status text', 'column padding; the lock screen has 44. 1 px above the buttons'],
   ['lines-h', 21, 'Room kept for status text', 'space in the status row; the lock screen has 42. The sum is the same'],
@@ -540,7 +537,6 @@ const CONTROLS = [
   ['users', 'Users', [['one', 'One'], ['several', 'Several (8)']]],
   ['names', 'Names', [['normal', 'Normal'], ['long', 'Long']]],
   ['wall', 'Wallpaper', [['dark', 'Dark'], ['light', 'Light']]],
-  ['blur', 'Field background (the blur is simulated)', [['yes', 'Frosted with blur'], ['no', 'Same without blur']]],
   ['avatar', 'Avatar', [['yes', 'Picture'], ['no', 'None']]],
   ['battery', 'Battery', [['yes', 'Shown'], ['no', 'None']]],
   ['clock', 'Clock', [['24', '24 h'], ['12', '12 h']]],
@@ -671,7 +667,6 @@ function render() {
   show('face', ui.avatar === 'yes'); show('noface', ui.avatar === 'no');
   [$('faceback'), $('shirt')].forEach((e, i) => e.setAttribute('fill', FACES[user % FACES.length][i]));
 
-  screen_.classList.toggle('blur', ui.blur === 'yes');
   show('username', app.entering);
   show('pill', !!app.prompt);
   if (app.prompt) {
