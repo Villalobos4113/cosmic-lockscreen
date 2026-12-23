@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Settings for the login screen and the lock screen.
+# Copy this file to /etc/cosmic-lockscreen.conf. The values here are the defaults.
+#
+# Write "key = value", one per line. A comment needs its own line.
+# If the file is missing or broken, the defaults apply.
+# The file is read when a screen starts: changes show after the next start of the
+# login screen, and on the lock screen after the next login.
+
+# Buttons on both screens: on or off.
+on-screen-keyboard = off
+layout = off
+suspend = on
+
+# Buttons on the login screen only: on or off.
+session = on
+accessibility = off
+restart = on
+shutdown = on
+
+# The button to choose a user, on the login screen only: auto, on or off.
+# "auto" shows it unless there is exactly one user. The button also holds
+# "Enter name manually", so use "on" if some accounts are not listed.
+users = auto
