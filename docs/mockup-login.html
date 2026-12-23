@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cosmic Lockscreen: login screen mockup</title>
+<link rel="icon" href="data:,">
+<style>
+/* ---------- The page around the mock screen ---------- */
+:root {
+  color-scheme: light dark;
+  --bg: #f5f5f3; --card: #ffffff; --ink: #1c1d1f; --soft: #595c61; --line: #d6d7d9;
+  --pick: #17586b; --pick-ink: #ffffff; --warn: #fff3d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17181a; --card: #212326; --ink: #ececec; --soft: #abafb5; --line: #3b3e43;
+    --pick: #8fd3e4; --pick-ink: #10262d; --warn: #3a3120;
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 64px; }
+h1 { font-size: 24px; line-height: 1.25; margin: 0 0 4px; }
+h2 { font-size: 20px; margin: 40px 0 8px; }
+p { margin: 0 0 12px; max-width: 75ch; }
+.soft { color: var(--soft); }
+code { font: 0.9em ui-monospace, monospace; overflow-wrap: anywhere; }
+button, input { font: inherit; }
+:focus-visible { outline: 3px solid var(--pick); outline-offset: 2px; }
+
+#stagewrap { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; }
+#stage { position: relative; margin: 0 auto; overflow: hidden; background: #000; border-radius: 8px; }
+#caption { min-height: 3em; margin: 8px 0 0; font-size: 14px; color: var(--soft); max-width: none; }
+
+.btn {
+  min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--ink); cursor: pointer;
+}
+.btn.main { background: var(--pick); border-color: var(--pick); color: var(--pick-ink); }
+#openlarge { width: 100%; margin: 8px 0 16px; }
+
+#controls { display: grid; gap: 16px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.wide { grid-column: 1 / -1; }
+legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opts label { position: relative; display: flex; }
+.opts input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.opts span {
+  display: flex; align-items: center; min-height: 44px; min-width: 44px; padding: 6px 14px; font-size: 15px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+}
+.opts input[type=checkbox]:checked + span::before { content: "\2713"; margin-right: 6px; }
+.sets { margin-top: 8px; }
+.opts input:checked + span { background: var(--pick); border-color: var(--pick); color: var(--pick-ink); }
+.opts input:focus-visible + span { outline: 3px solid var(--pick); outline-offset: 2px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); }
+tbody th { font-weight: 400; }
+tr.group th { padding-top: 22px; font-weight: 700; font-size: 15px; }
+.sw { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 1px solid var(--soft); border-radius: 3px; }
+li { margin-bottom: 8px; max-width: 75ch; }
+li ul { margin-top: 8px; padding-left: 20px; }
+.box { background: var(--warn); padding: 12px 14px; border-radius: 8px; max-width: none; }
+
+@media (max-width: 700px) {
+  #tokens thead { display: none; }
+  #tokens tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 0 12px; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  #tokens tr.group { display: block; padding-bottom: 6px; }
+  #tokens th, #tokens td { border: 0; padding: 0; min-width: 0; }
+  #tokens tr.group th { padding-top: 16px; }
+  #tokens td:last-child { grid-column: 1 / -1; color: var(--soft); }
+  #caption { min-height: 4.5em; }
+}
+
+/* ---------- Large view: plain fixed overlay, no Fullscreen API ---------- */
+#large { position: fixed; inset: 0; z-index: 50; display: none; background: #000; }
+#large.open { display: block; }
+#largeview { position: absolute; left: 0; right: 0; top: 0; bottom: calc(60px + env(safe-area-inset-bottom)); overflow: hidden; }
+#largeview.zoom { overflow: auto; }
+#largestage { position: absolute; overflow: hidden; }
+#largebar {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; align-items: center;
+  height: calc(60px + env(safe-area-inset-bottom)); padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
+  background: #000; color: #fff;
+}
+#largebar button { flex: none; min-width: 48px; min-height: 48px; padding: 0 12px; border: 1px solid #777; border-radius: 8px; background: #1d1d1d; color: #fff; }
+#largebar #closelarge { background: #fff; color: #000; font-weight: 600; }
+#largename { flex: 1; min-width: 0; text-align: center; font-size: 14px; line-height: 1.2; max-height: 3.6em; overflow: hidden; }
+body.locked { overflow: hidden; }
+
+/* ---------- The mock screen. Every --t-* value comes from TOKENS below. ----------
+   Only what iced can draw: fills, linear gradients, radius, borders, icons, text. */
+#screen {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; user-select: none; -webkit-user-select: none;
+  font-family: "Open Sans", "Noto Sans", system-ui, sans-serif; font-size: var(--t-body-size); line-height: var(--t-body-line);
+  font-weight: 400; color: var(--t-text); text-align: left;
+}
+#screen * { box-sizing: border-box; }
+#screen button { all: unset; box-sizing: border-box; cursor: pointer; }
+#screen svg { display: block; }
+#screen .ic { width: var(--t-icon); height: var(--t-icon); fill: currentColor; }
+.wall { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scrim { position: absolute; left: 0; right: 0; }
+#scrimtop { top: 0; height: var(--t-top-h); background: var(--t-top-gradient); }
+#scrimbottom { bottom: 0; height: var(--t-bottom-h); background: var(--t-bottom-gradient); }
+
+#top { position: absolute; top: var(--t-top-pad); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; }
+#date { font-size: var(--t-date-size); line-height: var(--t-date-line); font-weight: 600; white-space: nowrap; }
+#clock { font-size: var(--t-clock-size); line-height: var(--t-clock-line); font-weight: 600; white-space: nowrap; }
+
+#status { position: absolute; top: var(--t-edge); right: var(--t-edge); display: flex; align-items: center; gap: var(--t-status-gap); }
+#status .ic { width: var(--t-status-icon); height: var(--t-status-icon); }
+#power { display: flex; align-items: center; gap: var(--t-power-gap); }
+
+#login { position: absolute; bottom: var(--t-bottom-pad); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: var(--t-login-gap); }
+#avatar { width: var(--t-avatar); height: var(--t-avatar); border-radius: calc(var(--t-avatar) / 2); overflow: hidden; }
+#avatar.none { display: flex; align-items: center; justify-content: center; background: var(--t-avatar-fill); border: 1px solid var(--t-avatar-border); }
+#avatar.none .ic { width: var(--t-avatar-icon); height: var(--t-avatar-icon); }
+#name { font-size: var(--t-name-size); line-height: var(--t-name-line); font-weight: 700; max-width: var(--t-msg-w); text-align: center; }
+#slot { min-height: var(--t-pill-h); }
+#pill, #username {
+  width: var(--t-pill-w); height: var(--t-pill-h); padding: 0 var(--t-pill-pad); display: flex; align-items: center; gap: 8px;
+  background: var(--t-pill-fill); border-radius: calc(var(--t-pill-h) / 2);
+}
+#pill.witheye { padding-right: var(--t-eye-pad); }
+#pill > .box32 { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 16px; }
+#pill > button.box32:hover { background: var(--t-btn-hover); }
+.field { flex: 1; min-width: 0; height: var(--t-field-line); line-height: var(--t-field-line); overflow: hidden; white-space: pre; text-align: left; display: flex; }
+.field .placeholder { color: var(--t-placeholder); }
+.caret { flex: none; width: 1px; margin-right: -1px; background: var(--t-text); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+#lines { min-height: var(--t-lines-h); width: var(--t-msg-w); text-align: center; }
+#auth { display: flex; justify-content: center; align-items: center; gap: var(--t-spin-gap); }
+#infos { display: flex; flex-direction: column; gap: var(--t-info-gap); padding-top: var(--t-info-gap); }
+#error { color: var(--t-error); }
+#spin { width: var(--t-spin); height: var(--t-spin); animation: turn 2s linear infinite; }
+#spin circle { fill: none; stroke: var(--t-text); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 26 100; }
+@keyframes turn { to { transform: rotate(360deg); } }
+
+.row { position: absolute; z-index: 1; bottom: var(--t-edge); display: flex; gap: var(--t-btn-gap); }
+#left { left: var(--t-edge); }
+#right { right: var(--t-edge); }
+.row > .tip { position: relative; }
+#screen .row button { display: flex; align-items: center; justify-content: center; height: var(--t-btn); min-width: var(--t-btn); max-width: var(--t-btn-max); padding: var(--t-btn-pad); border-radius: calc(var(--t-btn) / 2); background: var(--t-btn-fill); }
+#screen .row button:hover { background: var(--t-btn-hover); }
+#layoutname { line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tiptext { visibility: hidden; position: absolute; left: 0; bottom: calc(100% + 1px); padding: 8px; white-space: nowrap; background: var(--t-tip-fill); border-radius: 19px; }
+@media (hover: hover) { .tip:hover > .tiptext { visibility: visible; } }
+#menu {
+  position: absolute; z-index: 2; bottom: calc(var(--t-edge) + var(--t-btn) + var(--t-menu-gap)); width: var(--t-menu-w); padding: 1px;
+  background: var(--t-menu-fill); color: var(--t-menu-text); border-radius: var(--t-menu-radius);
+}
+#menu::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--t-menu-border); border-radius: inherit; pointer-events: none; }
+#menu button { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--t-menu-item); padding: 4px 16px; border-radius: 8px; white-space: nowrap; }
+#menu button:hover { background: var(--t-menu-hover); }
+#menu .mark { flex: none; width: 16px; height: 16px; }
+#menu .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#menu .manual { padding-left: calc(16px + var(--t-manual-indent)); }
+#menu .scroll { position: relative; }
+#menu .list { height: var(--t-users-h); overflow-y: auto; scrollbar-width: none; }
+#menu .rail { position: absolute; top: 8px; bottom: 8px; right: 0; width: var(--t-bar-w); border-radius: 4px; background: var(--t-bar-rail); pointer-events: none; }
+#menu .rail i { position: absolute; left: 0; width: 100%; border-radius: 4px; background: var(--t-bar-thumb); }
+#menu hr { height: 1px; margin: 0 8px; border: 0; background: var(--t-divider); }
+#cover { position: absolute; z-index: 4; inset: 0; }
+#dialog {
+  position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); width: var(--t-dialog-w); padding: var(--t-dialog-pad);
+  display: flex; flex-direction: column; gap: var(--t-dialog-gap); color: var(--t-dialog-text); background: var(--t-dialog-fill);
+  border: 1px solid var(--t-dialog-border); border-radius: var(--t-dialog-radius);
+}
+#dialog .what { display: flex; gap: var(--t-dialog-icon-gap); }
+#dialog .what .ic { flex: none; width: var(--t-dialog-icon); height: var(--t-dialog-icon); }
+#dialogtitle { font-size: var(--t-title-size); line-height: var(--t-title-line); font-weight: 700; margin-bottom: var(--t-title-gap); }
+#dialogbody { white-space: pre-line; }
+#dialog .actions { display: flex; justify-content: flex-end; gap: var(--t-action-gap); }
+#dialog button { height: var(--t-action-h); line-height: var(--t-action-h); padding: 0 var(--t-action-pad); border-radius: calc(var(--t-action-h) / 2); background: var(--t-cancel-fill); }
+#dialog button:hover { background: var(--t-cancel-hover); }
+#dialog #confirm { background: var(--t-accent); color: var(--t-accent-text); }
+#dialog #confirm:hover { background: var(--t-accent-hover); }
+#screen button:focus-visible { outline: 1px solid var(--t-accent); outline-offset: 1px; }
+#osk { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 372px; padding-top: 32px; background: #1b1b1b; }
+#osk div { display: flex; justify-content: center; gap: 4px; margin-bottom: 4px; }
+#osk i { width: 64px; height: 64px; border-radius: 8px; background: #2e2e2e; }
+#screen [hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .caret, #spin { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cosmic Lockscreen: login screen mockup</h1>
+  <p class="soft">The design of the COSMIC login screen: the look of the lock screen (<code>docs/mockup.html</code>), with the buttons left and right. It is drawn at real logical pixels and scaled to fit. The buttons in the mock screen work. The users, wallpapers and avatars are invented.</p>
+  <p class="box"><b>Approved, with the light password and user name field, the button settings and their defaults.</b> The patches in <code>patches/</code> have it.</p>
+
+  <div id="work">
+    <div id="stagewrap">
+      <div id="stage"></div>
+      <p id="caption" aria-live="polite"></p>
+    </div>
+    <button class="btn main" id="openlarge" type="button">Open large view</button>
+    <form id="controls" autocomplete="off"></form>
+  </div>
+
+  <h2>What is new</h2>
+  <p class="soft">What differs from the lock screen, and the new field, in logical pixels. The drawing reads these same values. Everything else, light text on light wallpapers included, is as in the lock screen mockup (<code>docs/mockup.html</code>). Theme colours are those of the default dark theme and follow the user's theme.</p>
+  <p class="box"><b>The white text in the field is hard to read on light wallpapers. The maintainer accepts this limit.</b> Measured from rendered pixels, on all four screens: with one status line or none, the placeholder and the typed text are 2.35 on the light wallpaper and 2.12 on plain white; the target is 4.5. With many PAM messages the field is higher up, where the gradient is weaker, and the placeholder falls to 1.82 and 1.62. On the dark wallpaper it is at least 8.32. The eye is at least 9.17 on the dark wallpaper, 2.44 on the light one and 2.12 on plain white. The field's edge is 1.32, 1.08 and 1.06; the target is 3 for both. The maintainer chose this weak fill and accepts the weaker edge.</p>
+  <table id="tokens">
+    <thead><tr><th>Value</th><th>Setting</th><th>libcosmic hook</th></tr></thead>
+    <tbody></tbody>
+  </table>
+
+  <h2>What the patch has to know</h2>
+  <ul>
+    <li><b>Status text grows upwards.</b> The text ends 65 px above the bottom, over the buttons, and the block above it moves up. So it cannot touch the buttons, however long it is. With no text or one line, everything sits where the lock screen has it. With two or more lines the block is higher than on the lock screen. On 1280 x 720 there is room for 9 lines under a one-line name; more would reach the clock.</li>
+    <li><b>While checking.</b> The login screen removes the field, unlike the lock screen. Put the lock screen's empty 40 px slot there, also when no prompt has arrived yet.</li>
+    <li><b>Field widget.</b> <code>secure_input</code> has both icons built in. Use <code>text_input</code> with <code>.password()</code> while the text is hidden, and add <code>.trailing_icon(..)</code>, the same button that <code>secure_input</code> builds, only when the eye must show. Masking, <code>on_input</code>, <code>on_submit</code> and the id work the same. The patch does it this way.</li>
+    <li><b>The eye comes and goes.</b> It shows once something is typed, on any PAM prompt. As upstream, that includes prompts whose text may be seen, such as a one-time code. Focus and cursor belong to the field, which is found again by its id, so they stay when the icon is added or removed. The height does change: 32 px of icon against 19.6 px of text. The two paddings in the table keep it at 40 px and keep the text in place.</li>
+    <li><b>Shown stays shown.</b> As upstream, if someone shows the password and then deletes it all, the next text is still shown. The eye is then gone until the first character is typed.</li>
+    <li><b>Placeholder.</b> "Enter Password" replaces only the prompt "Password", with or without a colon and spaces around it. Everything else is PAM's own text, so other languages and other questions are never hidden.</li>
+    <li><b>No blur.</b> The patch draws no blur behind the field, only the white fill.</li>
+    <li><b>User button: a lockout risk.</b> Hiding it also hides "Enter name manually...", so someone who is not in the list cannot log in, and with several users nobody can switch. So this setting has three values. <i>Automatic</i> (default) hides it only when the list has exactly one user, <i>always</i> shows it, <i>off</i> hides it. With an empty list automatic must show it, or nobody can log in. Computers with accounts that are not listed need <i>always</i>.</li>
+    <li><b>Buttons that are off.</b> They are not added to their row, so there is no gap.</li>
+    <li><b>Settings file.</b> One file for both screens holds the button settings: <code>/etc/cosmic-lockscreen.conf</code>. If it is missing or broken, the defaults apply. <code>cosmic-lockscreen.conf.example</code> has the names of the settings.</li>
+    <li><b>What is lost when a button is off.</b> The login screen runs cosmic-comp with one program, and in that mode cosmic-comp loads no keyboard shortcuts. So nothing in this list has a COSMIC shortcut here. This was read in the source, not tried.
+      <ul>
+        <li>User: choosing another user and entering a name.</li>
+        <li>Session: choosing a session. The last one of that user is used, or the first in the list.</li>
+        <li>Accessibility: turning on the screen reader, the magnifier, high contrast or inverted colours before login.</li>
+        <li>On-screen keyboard: opening it. Without a physical keyboard nobody can log in.</li>
+        <li>Keyboard layout: seeing the current layout and picking one. Super + Space does not work here. If the user's keyboard settings have their own key to switch layouts, it may work; that is not known.</li>
+        <li>Suspend, Restart, Shut down: doing it from the screen. The computer's power button is handled by the system, not by this screen.</li>
+      </ul></li>
+    <li><b>Long names.</b> The big name wraps and needs <code>.center()</code>. Menu rows are 36 px high with room for one line, so their text needs <code>Ellipsize::End</code> and <code>Length::Fill</code>. Upstream sets neither.</li>
+    <li><b>Menu positions.</b> <code>popover::Position::Top</code> centres the popup on its button and keeps it inside the surface. Transparent padding inside the popup moves the visible menu; the table has the values.</li>
+    <li><b>What still covers something.</b> On 1280 x 720 a dialog covers part of the avatar. On 1080 x 1920, when the on-screen keyboard button is on, its tooltip can cover the end of a long status line. No menu covers anything, with any mix of buttons.</li>
+    <li><b>Tooltips.</b> Put each tooltip inside its popover, as the lock screen patch does for the layout button, so that an open menu replaces it.</li>
+    <li><b>Accessibility menu.</b> This menu stays open after a choice, as upstream.</li>
+    <li><b>Menus and dialogs.</b> As upstream, an open menu is hidden while a dialog is open and is back after Cancel.</li>
+    <li><b>Dialogs.</b> They stay stock and are centred on the surface. Nothing dims the screen behind them. libcosmic also draws a soft shadow, which is left out here. The line break in the text comes from upstream's translation file.</li>
+    <li><b>Enter user name.</b> The plain <code>text_input</code> gets the same field style, without an eye. Its placeholder stays "Username:". As upstream, Caps Lock and PAM messages are not shown there. For a name that is not in the list, upstream shows no avatar and no name afterwards either.</li>
+    <li><b>Surface size.</b> The greeter also places its surface in <code>RepositionMenu</code>, which only moves it. With a full-screen surface that path must resize it too.</li>
+    <li><b>Wallpaper.</b> Unlike the lock screen, the greeter draws it itself, in a surface under the menu.</li>
+    <li><b>Without logind.</b> Suspend, restart and shut down are not shown, as upstream. The buttons that are left move to the right edge.</li>
+    <li><b>Connection messages.</b> Upstream shows a plain text such as "Opening GREETD_SOCK" in place of user and field. It goes in the field's slot. It is not drawn here.</li>
+  </ul>
+</main>
+
+<div id="large" role="dialog" aria-modal="true" aria-label="Large view">
+  <div id="largeview"><div id="largestage"></div></div>
+  <div id="largebar">
+    <button id="prev" type="button" aria-label="Previous state">&#8592;</button>
+    <button id="next" type="button" aria-label="Next state">&#8594;</button>
+    <span id="largename"></span>
+    <button id="zoom" type="button" aria-label="Zoom" aria-pressed="false">Zoom</button>
+    <button id="closelarge" type="button" aria-label="Close">&#10005;</button>
+  </div>
+</div>
+
+<template id="screentpl">
+<div id="screen">
+  <svg class="wall" id="walldark" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="dsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1730"/><stop offset=".5" stop-color="#2b3c63"/><stop offset=".72" stop-color="#8a6478"/></linearGradient>
+      <linearGradient id="dlake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#54506c"/><stop offset="1" stop-color="#10182c"/></linearGradient>
+    </defs>
+    <rect width="1600" height="1000" fill="url(#dsky)"/>
+    <g fill="#dfe6f5"><circle cx="210" cy="120" r="1.6"/><circle cx="380" cy="260" r="1.2"/><circle cx="690" cy="330" r="1.1"/><circle cx="1130" cy="130" r="1.7"/><circle cx="1290" cy="300" r="1.2"/><circle cx="1420" cy="90" r="1.4"/><circle cx="1530" cy="220" r="1.2"/><circle cx="90" cy="330" r="1.2"/></g>
+    <path d="M0 640 180 520 330 590 520 430 700 570 860 480 1040 600 1240 440 1420 560 1600 490V760H0z" fill="#4a4c70"/>
+    <path d="M0 700 220 600 420 680 640 560 820 670 1010 610 1210 690 1400 590 1600 680V780H0z" fill="#2c3352"/>
+    <rect y="760" width="1600" height="240" fill="url(#dlake)"/>
+    <path d="M0 860 260 820 520 880 760 930 1000 1000H0z" fill="#0b1120"/>
+  </svg>
+  <svg class="wall" id="walllight" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="lsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9ebf5"/><stop offset=".6" stop-color="#fbf4e8"/></linearGradient>
+      <linearGradient id="lsand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf6ea"/><stop offset="1" stop-color="#ecd9bf"/></linearGradient>
+    </defs>
+    <rect width="1600" height="1000" fill="url(#lsky)"/>
+    <circle cx="1180" cy="300" r="90" fill="#fffdf6"/>
+    <path d="M0 600 240 500 470 580 700 470 930 590 1180 500 1390 570 1600 510V800H0z" fill="#cfdde4"/>
+    <path d="M0 690C300 600 520 640 800 700S1320 640 1600 690V1000H0z" fill="#f3e4cc"/>
+    <path d="M0 800C360 700 700 760 960 830S1400 800 1600 760V1000H0z" fill="url(#lsand)"/>
+    <path d="M960 830C1160 880 1400 850 1600 760V1000H700C820 930 900 880 960 830z" fill="#e3ccad"/>
+  </svg>
+  <div class="scrim" id="scrimtop"></div>
+  <div class="scrim" id="scrimbottom"></div>
+
+  <div id="top"><div id="date" data-t="Date">Tuesday, December 22</div><div id="clock" data-t="Clock"></div></div>
+
+  <div id="status">
+    <svg class="ic" viewBox="0 0 16 16" role="img" aria-label="Network"><path d="M8 2.5C5 2.5 2.300 3.700.4 5.600l1.450 1.450A8.700 8.700 0 0 1 8 4.500c2.400 0 4.600.95 6.150 2.550L15.600 5.600A10.700 10.700 0 0 0 8 2.500zM8 6.500c-1.900 0-3.600.75-4.850 2L4.600 9.950A4.800 4.800 0 0 1 8 8.500c1.330 0 2.530.55 3.400 1.450L12.850 8.500A6.850 6.850 0 0 0 8 6.500zM8 10.400a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+    <div id="power">
+      <svg class="ic" viewBox="0 0 16 16" role="img" aria-label="Battery"><path fill-rule="evenodd" d="M2 4h10.500A1.500 1.500 0 0 1 14 5.500V6.500h1v3h-1v1A1.500 1.500 0 0 1 12.500 12H2A1.500 1.500 0 0 1 .5 10.500v-5A1.500 1.500 0 0 1 2 4zm.2 1.500a.2.2 0 0 0-.2.2v4.600c0 .1.100.2.200.2h10.100a.2.2 0 0 0 .2-.2V5.700a.2.2 0 0 0-.2-.2zM3 6.500h7.200v3H3z"/></svg>
+      <span data-t="Battery">80%</span>
+    </div>
+  </div>
+
+  <div id="login">
+    <div id="avatar">
+      <svg id="face" viewBox="0 0 80 80" width="100%" height="100%" role="img" aria-label="Avatar"><rect width="80" height="80" fill="#e0a458" id="faceback"/><path d="M12 80c2-18 13-25 28-25s26 7 28 25z" fill="#2f5d62" id="shirt"/><path d="M33 46h14v12a7 7 0 0 1-14 0z" fill="#b87b56"/><circle cx="40" cy="35" r="15" fill="#cf9168"/><path d="M24 35c-2-14 6-21 17-21 10 0 17 7 15 20-3-6-8-9-14-9-7 0-14 2-18 10z" fill="#3b2a25"/></svg>
+      <svg id="noface" class="ic" viewBox="0 0 16 16" role="img" aria-label="No avatar"><path d="M8 1.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM8 9.500c-3.800 0-6 1.900-6 5h12c0-3.100-2.200-5-6-5z"/></svg>
+    </div>
+    <div id="name" data-t="Name"></div>
+    <div id="slot">
+      <div id="pill">
+        <span class="field" id="field"><i class="caret"></i><span id="value" data-t="Password field"></span></span>
+        <button class="box32" id="eye" type="button">
+          <svg class="ic" id="eyeopen" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 3C4.300 3 1.300 5 0 8c1.300 3 4.300 5 8 5s6.700-2 8-5c-1.300-3-4.300-5-8-5zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 1.800a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400z"/></svg>
+          <svg class="ic" id="eyeshut" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.300 1 1 2.300l2.200 2.200C1.700 5.400.6 6.600 0 8c1.300 3 4.300 5 8 5 1.200 0 2.300-.2 3.300-.6L13.700 15l1.300-1.300zM8 11a3 3 0 0 1-2.800-4.100l3.900 3.900c-.3.100-.7.200-1.100.2zM8 3c-.8 0-1.500.1-2.200.3l1.900 1.700A3 3 0 0 1 11 8.300l2.300 2.300A8.300 8.300 0 0 0 16 8c-1.300-3-4.300-5-8-5z"/></svg>
+        </button>
+      </div>
+      <div id="username"><span class="field"><i class="caret"></i><span class="placeholder" data-t="Username field">Username:</span></span></div>
+    </div>
+    <div id="lines">
+      <div id="caps"><span data-t="Caps Lock warning">Caps Lock is active.</span></div>
+      <div id="auth"><svg id="spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/></svg><span data-t="Authenticating">Authenticating...</span></div>
+      <div id="error"><span data-t="Error">Incorrect password. Please check your keyboard layout and try again.</span></div>
+      <div id="infos"></div>
+    </div>
+  </div>
+
+  <div class="row" id="left">
+    <div class="tip"><button id="userbtn" type="button" aria-label="User"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 9.200c-3.300 0-5.200 1.500-5.200 4.300h10.400C11.200 10.700 9.300 9.200 6 9.200zM10.600 2.200a4.400 4.400 0 0 1 0 5.600A2.900 2.900 0 1 0 10.600 2.200zM11.300 9.300c1 .9 1.600 2.300 1.600 4.200h2.500c0-2.500-1.500-4-4.100-4.200z"/></svg></button><span class="tiptext">User</span></div>
+    <div class="tip"><button id="sessionbtn" type="button" aria-label="Session"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v2H2zM2 7h12v2H2zM2 11h12v2H2z"/></svg></button><span class="tiptext">Session</span></div>
+    <div class="tip"><button id="accessbtn" type="button" aria-label="Accessibility"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 .8a7.200 7.200 0 1 0 0 14.400A7.200 7.200 0 0 0 8 .8zm0 1.500a5.700 5.700 0 1 1 0 11.400A5.700 5.700 0 0 1 8 2.300zM8 3.300a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400zM4.400 6v1.300l2.300.6v1.600l-1.100 2.900 1.200.5L8 10.200l1.200 2.700 1.200-.5-1.100-2.900V7.900l2.300-.6V6L8.800 6.500H7.200z"/></svg></button><span class="tiptext">Accessibility</span></div>
+  </div>
+  <div class="row" id="right">
+    <div class="tip"><button id="oskbtn" type="button" aria-label="On-screen keyboard"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M1.500 3.500h13A1.500 1.500 0 0 1 16 5v6a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 0 11V5a1.500 1.500 0 0 1 1.500-1.500zM2 5.500v1.600h1.600V5.500zm2.600 0v1.600h1.600V5.500zm2.600 0v1.600h1.600V5.500zm2.600 0v1.600h1.600V5.500zm2.600 0v1.600H14V5.500zM2 8.700v1.600h1.600V8.700zm2.600 0v1.600h6.800V8.700zm7.800 0v1.600H14V8.700z"/></svg></button><span class="tiptext">On-screen keyboard</span></div>
+    <div class="tip"><button id="layoutbtn" type="button" aria-label="Keyboard layout"><span id="layoutname" data-t="Layout name"></span></button><span class="tiptext">Keyboard layout</span></div>
+    <div class="tip"><button id="suspendbtn" type="button" aria-label="Suspend"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.200 1.300A7 7 0 1 0 14.700 9.800 6 6 0 0 1 6.200 1.300z"/></svg></button><span class="tiptext">Suspend</span></div>
+    <div class="tip"><button id="restartbtn" type="button" aria-label="Restart"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.500V0l4 3-4 3V3.500a4.700 4.700 0 1 0 4.700 4.700h2A6.700 6.700 0 1 1 8 1.500z"/></svg></button><span class="tiptext">Restart</span></div>
+    <div class="tip"><button id="shutdownbtn" type="button" aria-label="Shut down"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 .8h2V8H7zM4.900 2.500l1 1.750a4.900 4.900 0 1 0 4.200 0l1-1.750a6.900 6.900 0 1 1-6.200 0z"/></svg></button><span class="tiptext">Shut down</span></div>
+  </div>
+  <div id="menu"></div>
+  <div id="osk" aria-label="Area covered by the on-screen keyboard"></div>
+  <div id="cover"></div>
+  <div id="dialog" role="alertdialog" aria-labelledby="dialogtitle" aria-describedby="dialogbody">
+    <div class="what">
+      <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><g id="icrestart"><path d="M8 1.500V0l4 3-4 3V3.500a4.700 4.700 0 1 0 4.700 4.700h2A6.700 6.700 0 1 1 8 1.500z"/></g><g id="icshutdown"><path d="M7 .8h2V8H7zM4.900 2.500l1 1.750a4.900 4.900 0 1 0 4.200 0l1-1.750a6.900 6.900 0 1 1-6.200 0z"/></g></svg>
+      <div><div id="dialogtitle"></div><div id="dialogbody"></div></div>
+    </div>
+    <div class="actions"><button id="cancel" type="button">Cancel</button><button id="confirm" type="button"></button></div>
+  </div>
+</div>
+</template>
+
+<script>
+'use strict';
+/* One source for the drawing and the table. A number is px; [r,g,b,a] is a colour; {stops} is a gradient from top to bottom.
+   [key, value] is the same as on the lock screen, see mockup.html, or part of a stock widget. [key, value, label, hook] is new and is in the table. */
+const W = [255, 255, 255, 1];
+const TOKENS = [
+  ['text', W],
+  ['body-size', 14],
+  ['body-line', 21],
+  ['icon', 16],
+  ['top-pad', 72],
+  ['date-size', 28],
+  ['date-line', 40],
+  ['clock-size', 120],
+  ['clock-line', 132],
+  ['edge', 24],
+  ['status-icon', 20],
+  ['status-gap', 12],
+  ['power-gap', 4],
+  ['login-gap', 12],
+  ['avatar', 80],
+  ['avatar-icon', 40],
+  ['avatar-fill', [255, 255, 255, 0.2]],
+  ['avatar-border', [255, 255, 255, 0.4]],
+  ['name-size', 20],
+  ['name-line', 30],
+  ['pill-w', 280],
+  ['pill-h', 40],
+  ['field-line', 20],
+  ['error', [255, 196, 189, 1]],
+  ['spin', 16],
+  ['spin-gap', 8],
+  ['btn', 40],
+  ['btn-pad', 12],
+  ['btn-max', 80],
+  ['btn-gap', 8],
+  ['btn-fill', [0, 0, 0, 0.4]],
+  ['btn-hover', [255, 255, 255, 0.2]],
+  ['tip-fill', [22, 22, 22, 1]],
+  ['menu-w', 240],
+  ['menu-item', 36],
+  ['menu-gap', 8],
+  ['menu-radius', 8],
+  ['menu-fill', [46, 46, 46, 1]],
+  ['menu-text', [192, 192, 192, 1]],
+  ['menu-border', [192, 192, 192, 0.2]],
+  ['menu-hover', [67, 67, 67, 1]],
+  ['top-h', 460],
+  ['top-gradient', { stops: [[0, 0.29], [0.2, 0.275], [0.54, 0.215], [0.7, 0.13], [0.85, 0.045], [1, 0]] }],
+  ['bottom-h', 480],
+  ['bottom-gradient', { stops: [[0, 0], [0.15, 0.035], [0.35, 0.14], [0.6, 0.285], [0.72, 0.335], [1, 0.36]] }],
+  ['Password and user name field, also for the lock screen'],
+  ['pill-fill', [255, 255, 255, 0.10], 'Fill, no border', 'Appearance.background, border_width 0'],
+  ['placeholder', W, 'Placeholder', 'Appearance.placeholder_color; "Enter Password", "Username:" or the PAM prompt'],
+  ['pill-pad', 16, 'Padding, left; and right without the eye', 'padding([10.2, 16.0]), so that the height is still 40'],
+  ['eye-pad', 8, 'Padding, right, with the eye', 'padding: top 4, right 8, bottom 4, left 16'],
+  ['Status text'],
+  ['bottom-pad', 65, 'Space under the status text', 'column padding; the lock screen has 44. 1 px above the buttons'],
+  ['lines-h', 21, 'Room kept for status text', 'space in the status row; the lock screen has 42. The sum is the same'],
+  ['msg-w', 528, 'Widest name, error or PAM text', 'column max_width; the lock screen has 560. Leaves 12 px to the menus on a 1080 px wide screen'],
+  ['info-gap', 4, 'Space above each PAM info message', 'column spacing as upstream, plus padding on top. Text colour as the other lines'],
+  ['Menus'],
+  ['menu-side', 24, 'Space to the screen edge', 'left and right padding inside the popup. User, session and accessibility menus all start at the left edge'],
+  ['layout-side', 160, 'Layout menu: padding on its left', 'moves it to 24 px from the right edge, as on the lock screen'],
+  ['users-h', 216, '6 or more users: scroll area', 'DEFAULT_MENU_ITEM_HEIGHT * 6, as upstream'],
+  ['bar-w', 8, 'Scroll bar width', 'stock widget::scrollable, colours from the theme'],
+  ['bar-rail', [39, 39, 39, 0.7]],
+  ['bar-thumb', [128, 128, 128, 0.7]],
+  ['divider', [68, 68, 68, 1], 'Line above "Enter name manually..."', 'divider::horizontal::light(), 1 px high, 8 px shorter on each side'],
+  ['manual-indent', 10, '"Enter name manually...": extra indent', 'space, as upstream'],
+  ['Restart and shut down dialogs'],
+  ['dialog-w', 570, 'Width', 'stock widget::dialog(), centred on the screen, colours from the theme'],
+  ['dialog-pad', 24],
+  ['dialog-radius', 16],
+  ['dialog-fill', [39, 39, 39, 1]],
+  ['dialog-text', W],
+  ['dialog-border', [82, 82, 82, 1]],
+  ['dialog-icon', 64],
+  ['dialog-icon-gap', 16],
+  ['title-size', 24],
+  ['title-line', 36],
+  ['title-gap', 8],
+  ['dialog-gap', 32],
+  ['action-h', 32],
+  ['action-pad', 16],
+  ['action-gap', 8],
+  ['cancel-fill', [158, 158, 158, 0.25]],
+  ['cancel-hover', [99, 99, 99, 0.4]],
+  ['accent', [99, 208, 223, 1]],
+  ['accent-hover', [99, 186, 198, 1]],
+  ['accent-text', [3, 3, 3, 1]],
+];
+/* Places that are not a single number. */
+const PLACES = [
+  ['Buttons'],
+  ['Bottom left', 'User, Session, Accessibility', '24 px from both edges. Size, gap and colours as on the lock screen'],
+  ['Bottom right', 'On-screen keyboard, Keyboard layout, Suspend, Restart, Shut down', 'the last two are new; same style'],
+  ['Button settings'],
+  ['User', 'automatic (default), always, off', 'automatic: hidden only when the list has exactly one user'],
+  ['Session, Suspend, Restart, Shut down', 'on (default), off', 'push(..) on the row only when on; the row spacing leaves no gap'],
+  ['Accessibility, On-screen keyboard, Keyboard layout', 'off (default), on', 'the same'],
+];
+
+const rgba = c => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3]})`;
+const css = v => typeof v === 'number' ? v + 'px' : Array.isArray(v) ? rgba(v)
+  : `linear-gradient(to bottom, ${v.stops.map(([o, a]) => `rgba(0, 0, 0, ${a}) ${o * 100}%`).join(', ')})`;
+
+document.getElementById('stage').append(document.getElementById('screentpl').content.cloneNode(true));
+const $ = id => document.getElementById(id);
+const screen_ = $('screen');
+const T = {};
+for (const [key, v] of TOKENS) if (v !== undefined) { T[key] = v; screen_.style.setProperty('--t-' + key, css(v)); }
+
+/* ---------- Table of what is new ---------- */
+function group(text) {
+  const tr = $('tokens').tBodies[0].insertRow(), th = document.createElement('th');
+  tr.className = 'group'; th.colSpan = 3; th.scope = 'colgroup'; th.textContent = text; tr.append(th);
+}
+function row(label, value, hook, colour) {
+  const tr = $('tokens').tBodies[0].insertRow(), th = document.createElement('th');
+  th.scope = 'row'; th.textContent = label; tr.append(th);
+  const td = tr.insertCell();
+  if (colour) { const s = document.createElement('span'); s.className = 'sw'; s.style.background = colour; td.append(s); }
+  td.append(value); tr.insertCell().textContent = hook;
+}
+const code = t => { const c = document.createElement('code'); c.textContent = t; return c; };
+for (const [label, value, hook] of PLACES) value ? row(label, value, hook) : group(label);
+for (const [key, v, label, hook] of TOKENS) {
+  if (v === undefined) group(key);
+  else if (label && Array.isArray(v)) row(label, code(`from_rgba8(${v.slice(0, 3).join(', ')}, ${v[3].toFixed(2)})`), hook, rgba(v));
+  else if (label) row(label, code(v + ' px'), hook);
+}
+
+/* ---------- State, with the same fields as upstream's App ---------- */
+const PW = 'Password: ';
+/* Only the plain English prompt gets our own words. Everything else is PAM's text. */
+const placeholder = prompt => /^Password:?$/.test(prompt.trim()) ? 'Enter Password' : prompt;
+const EXPIRE = 'Warning: your password will expire in 5 days. Change it soon, or ask the administrator of this computer for help.';
+const LOCKED = ['The account is locked due to 3 failed logins.', '(10 minutes left to unlock)'];
+/* The keys of menus and dialogs are also the names of their buttons. */
+const STATES = {
+  idle: ['Idle', { prompt: [PW, true, ''] }, 'PAM asks "Password: ", so the field says "Enter Password". The eye button appears once something is typed.'],
+  typing: ['Typing', { prompt: [PW, true, 'example-1234'] }, 'Press the eye button in the field to show or hide the text.'],
+  checking: ['Checking', { authenticating: true }, 'As upstream, the field is gone while checking. Its space is kept, so nothing moves.'],
+  wrong: ['Wrong password', { prompt: [PW, true, ''], error: true }, 'PAM has asked again, so the field is empty.'],
+  caps: ['Caps Lock', { prompt: [PW, true, ''], caps: true }, 'The warning is the first status line.'],
+  capswrong: ['Caps Lock + wrong password', { prompt: [PW, true, ''], caps: true, error: true }, 'Two lines: everything above them moves up by one line, so the text stays clear of the buttons.'],
+  twofa: ['2FA prompt', { prompt: ['Verification code: ', true, ''] }, 'Example. Any prompt other than "Password" is shown as the PAM module sent it.'],
+  code: ['Visible code', { prompt: ['One-time code: ', false, '123 456'] }, 'Example. The module asks for text that may be seen, so it is not hidden. As upstream, the eye button is there too, and pressing it hides the text.'],
+  info: ['PAM info message', { prompt: [PW, true, ''], infos: [EXPIRE] }, 'Example of a long message. The field stays usable.'],
+  infos: ['PAM messages + Caps Lock + error', { prompt: [PW, true, ''], caps: true, error: true, infos: [...LOCKED, EXPIRE] }, 'The worst case: Caps Lock, the error, then three PAM messages.'],
+  user: ['User menu', { menu: 'user' }, 'The listed users, then "Enter name manually...". With 6 or more users the list scrolls, with a line above "Enter name manually...".'],
+  session: ['Session menu', { menu: 'session' }, 'The sessions installed on the computer. The chosen one has the check mark.'],
+  access: ['Accessibility menu', { menu: 'access' }, 'Active options have a check mark. As upstream, this menu stays open after a choice.'],
+  layout: ['Layout menu', { menu: 'layout' }, 'As on the lock screen, 24 px from the right edge.'],
+  entername: ['Enter user name', { entering: true }, 'As upstream: no avatar and no name, and a plain text field. To go back, choose a user in the user menu.'],
+  restart: ['Restart dialog', { dialog: 'restart' }, 'Modal: only its two buttons work. At 0 the computer restarts.'],
+  shutdown: ['Shut down dialog', { dialog: 'shutdown' }, 'Modal: only its two buttons work. At 0 the computer shuts down.'],
+};
+const USERS = {
+  normal: ['Alex Rivera', 'Casey Morgan', 'Jamie Chen', 'Jordan Blake', 'Morgan Reed', 'Riley Novak', 'Sam Okafor', 'Taylor Quinn'],
+  long: ['Alexandria Montgomery-Rivera de la Vega y Fuentes-Castellanos', 'Bartholomew Featherstone-Kensington the Younger', 'Jamie Chen', 'Jordan Blake', 'Maximiliana Oberhauser-Lindqvist', 'Riley Novak', 'Sam Okafor', 'Taylor Quinn'],
+};
+const SESSIONS = {
+  normal: ['COSMIC', 'GNOME', 'Sway'],
+  long: ['COSMIC with experimental display and input settings (Wayland)', 'GNOME Classic on Xorg with extended compatibility', 'Sway'],
+};
+const LAYOUTS = {
+  normal: [['us', 'English (US)'], ['latam', 'Spanish (Latin American)'], ['de', 'German']],
+  long: [['us (altgr-intl)', 'English (intl., with AltGr dead keys)'], ['latam', 'Spanish (Latin American)'], ['de', 'German']],
+};
+const ACCESS = ['Screen Reader', 'Magnifier', 'High contrast', 'Invert Colors'];
+const DIALOGS = {
+  restart: ['Restart now?', 'The system will restart automatically', 'Restart', 'restart'],
+  shutdown: ['Shut down now?', 'The system will shut down automatically', 'Shut down', 'shut down'],
+};
+const FACES = [['#e0a458', '#2f5d62'], ['#7fa7c9', '#6b3f4d'], ['#a9bf8a', '#3d4a73'], ['#c79bb5', '#3b5b45']];
+/* The settings and their defaults. The user button has three values, see CONTROLS. */
+const BUTTONS = [
+  ['session', 'Session', 'on'], ['access', 'Accessibility', 'off'],
+  ['osk', 'On-screen keyboard', 'off'], ['layout', 'Keyboard layout', 'off'], ['suspend', 'Suspend', 'on'], ['restart', 'Restart', 'on'], ['shutdown', 'Shut down', 'on'],
+];
+const SCREENS = { laptop: ['Laptop 1920 x 1200', 1920, 1200], large: ['Large 2560 x 1440', 2560, 1440], portrait: ['Portrait 1080 x 1920', 1080, 1920], small: ['Small 1280 x 720', 1280, 720] };
+const CONTROLS = [
+  ['state', 'State', Object.entries(STATES).map(([k, v]) => [k, v[0]])],
+  ['screen', 'Screen', Object.entries(SCREENS).map(([k, v]) => [k, v[0]])],
+  ['btn-user', 'User button (setting)', [['auto', 'Automatic'], ['always', 'Always'], ['off', 'Off']]],
+  ['users', 'Users', [['one', 'One'], ['several', 'Several (8)']]],
+  ['names', 'Names', [['normal', 'Normal'], ['long', 'Long']]],
+  ['wall', 'Wallpaper', [['dark', 'Dark'], ['light', 'Light']]],
+  ['avatar', 'Avatar', [['yes', 'Picture'], ['no', 'None']]],
+  ['battery', 'Battery', [['yes', 'Shown'], ['no', 'None']]],
+  ['clock', 'Clock', [['24', '24 h'], ['12', '12 h']]],
+];
+/* The button settings are controls of this page. The mock screen has no such controls. */
+function buttonSettings() {
+  const f = document.createElement('fieldset'), l = document.createElement('legend'), d = document.createElement('div'), sets = document.createElement('div');
+  f.className = 'wide'; d.className = 'opts'; sets.className = 'opts sets';
+  l.textContent = 'Bottom buttons (settings)';
+  for (const [k, text, def] of BUTTONS) {
+    const lab = document.createElement('label'), inp = document.createElement('input'), s = document.createElement('span');
+    inp.type = 'checkbox'; inp.name = 'btn-' + k; inp.checked = def === 'on'; ui[inp.name] = def; s.textContent = text;
+    lab.append(inp, s); d.append(lab);
+  }
+  for (const [text, value] of [['Defaults', null], ['All on', 'on'], ['All off', 'off']]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = text; b.onclick = () => allButtons(value); sets.append(b);
+  }
+  f.append(l, d, sets); $('controls').append(f);
+}
+const ui = {};
+for (const [name, title, opts] of CONTROLS) {
+  ui[name] = opts[0][0];
+  const f = document.createElement('fieldset'), l = document.createElement('legend'), d = document.createElement('div');
+  if (name === 'state') f.className = 'wide';
+  l.textContent = title; d.className = 'opts'; f.append(l, d);
+  opts.forEach(([v, text], i) => {
+    const lab = document.createElement('label'), inp = document.createElement('input'), s = document.createElement('span');
+    inp.type = 'radio'; inp.name = name; inp.value = v; inp.checked = i === 0; s.textContent = text;
+    lab.append(inp, s); d.append(lab);
+  });
+  $('controls').append(f);
+  if (name === 'screen') buttonSettings();
+}
+
+let app, base, note = '', osk = false, user = 0, session = 0, layout = 0, started = 0;
+const access = ACCESS.map(() => false);
+function load(state) {
+  const s = STATES[state][1];
+  base = s.menu || s.dialog ? 'idle' : state;
+  app = { prompt: null, error: false, caps: false, authenticating: false, entering: false, infos: [], menu: null, dialog: null, ...STATES[base][1] };
+  if (app.prompt) app.prompt = [...app.prompt];
+  app.menu = s.menu || null;
+  osk = false; note = '';
+  openDialog(s.dialog || null);
+}
+function openDialog(d) { app.dialog = d; started = performance.now(); }
+function check(name, value) {
+  ui[name] = value;
+  for (const i of document.querySelectorAll(`input[name="${name}"]`)) i.checked = i.type === 'checkbox' ? value === 'on' : i.value === value;
+}
+function allButtons(value) {
+  for (const [k, , def] of BUTTONS) check('btn-' + k, value || def);
+  check('btn-user', { on: 'always', off: 'off' }[value] || 'auto');
+  render();
+}
+function pick(name, value) {
+  check(name, value);
+  if (name === 'state') load(value);
+  if (name === 'users' || name === 'names') user = session = layout = 0;
+  render();
+}
+/* A button in the mock screen was used: keep the state control in step. */
+function acted(text) {
+  note = text || '';
+  check('state', app.dialog || (base === 'idle' && app.menu) || base);
+  render();
+}
+
+const MARK = '<svg class="ic" viewBox="0 0 16 16" aria-label="Current"><path d="M13.300 3 6 10.300 2.700 7 1.300 8.400 6 13.100l8.700-8.700z"/></svg>';
+function item(text, checked, act, stay) {
+  const b = document.createElement('button'), t = document.createElement('span');
+  b.type = 'button'; t.className = 'label'; t.textContent = text; t.dataset.t = 'Menu item';
+  if (checked !== null) { const m = document.createElement('span'); m.className = 'mark'; if (checked) m.innerHTML = MARK; b.append(m); }
+  else b.className = 'manual';
+  b.append(t);
+  b.onclick = () => { if (!stay) app.menu = null; act(); acted(); };
+  return b;
+}
+function userMenu(names) {
+  const items = names.map((n, i) => item(n, !app.entering && i === user, () => { if (app.entering || i !== user) { user = i; load('idle'); } }));
+  const manual = item('Enter name manually...', null, () => load('entername'));
+  if (names.length < 6) return [...items, manual];
+  const box = document.createElement('div'), list = document.createElement('div'), rail = document.createElement('div'), thumb = document.createElement('i');
+  box.className = 'scroll'; list.className = 'list'; rail.className = 'rail';
+  list.append(...items); rail.append(thumb); box.append(list, rail);
+  const part = T['users-h'] / (names.length * T['menu-item']);
+  thumb.style.height = part * 100 + '%';
+  list.onscroll = () => { thumb.style.top = list.scrollTop / list.scrollHeight * 100 + '%'; };
+  return [box, document.createElement('hr'), manual];
+}
+/* Same rule as libcosmic's popover: centred on the button, then kept inside the screen. */
+function placeMenu() {
+  if (!app.menu) return;
+  const tip = $(app.menu + 'btn').parentElement, middle = tip.parentElement.offsetLeft + tip.offsetLeft + tip.offsetWidth / 2;
+  const right = T['menu-side'];
+  const left = app.menu === 'layout' ? T['layout-side'] : T['menu-side'];
+  const w = left + T['menu-w'] + right;
+  $('menu').style.left = Math.round(Math.min(Math.max(middle - w / 2, 0), SCREENS[ui.screen][1] - w)) + left + 'px';
+}
+/* The same rule for tooltips. */
+function placeTips() {
+  for (const t of screen_.querySelectorAll('.tiptext')) {
+    const tip = t.parentElement, x = tip.parentElement.offsetLeft + tip.offsetLeft, w = t.offsetWidth + 1;
+    t.style.left = Math.min(Math.max(x + (tip.offsetWidth - w) / 2, 0), SCREENS[ui.screen][1] - w) - x + 'px';
+  }
+}
+function countdown() {
+  if (!app.dialog) return;
+  const [, text, , verb] = DIALOGS[app.dialog];
+  const n = Math.max(0, 60 - Math.floor((performance.now() - started) / 1000));
+  $('dialogbody').textContent = text + '\n' + (n === 0 ? 'now.' : n === 1 ? 'in 1 second.' : `in ${n} seconds.`);
+  if (n === 0) { openDialog(null); acted(`Time is up: the computer would ${verb} now.`); }
+}
+
+function render() {
+  const show = (id, on) => { $(id).toggleAttribute('hidden', !on); };
+  const names = USERS[ui.names].slice(0, ui.users === 'one' ? 1 : undefined);
+
+  show('walldark', ui.wall === 'dark'); show('walllight', ui.wall === 'light');
+  /* Same output as Time::format_time(): ICU puts a narrow no-break space before PM. */
+  $('clock').textContent = ui.clock === '12' ? '10:48\u202fPM' : '22:48';
+  show('power', ui.battery === 'yes');
+
+  show('avatar', !app.entering); show('name', !app.entering);
+  $('name').textContent = names[user];
+  $('avatar').className = ui.avatar === 'yes' ? '' : 'none';
+  show('face', ui.avatar === 'yes'); show('noface', ui.avatar === 'no');
+  [$('faceback'), $('shirt')].forEach((e, i) => e.setAttribute('fill', FACES[user % FACES.length][i]));
+
+  show('username', app.entering);
+  show('pill', !!app.prompt);
+  if (app.prompt) {
+    const [text, secret, value] = app.prompt;
+    $('value').textContent = value ? (secret ? '\u2022'.repeat(value.length) : value) : placeholder(text);
+    $('value').className = value ? '' : 'placeholder';
+    $('field').style.flexDirection = value ? 'row-reverse' : 'row';
+    $('field').style.justifyContent = value ? 'flex-end' : 'flex-start';
+    const eye = !!value;
+    $('pill').classList.toggle('witheye', eye); show('eye', eye);
+    show('eyeopen', secret); show('eyeshut', !secret);
+    $('eye').setAttribute('aria-label', secret ? 'Show text' : 'Hide text');
+  }
+  show('caps', app.caps); show('auth', app.authenticating); show('error', app.error);
+  show('infos', app.infos.length > 0);
+  $('infos').replaceChildren(...app.infos.map(t => {
+    const d = document.createElement('div'), s = document.createElement('span');
+    s.textContent = t; s.dataset.t = 'PAM info'; d.append(s); return d;
+  }));
+
+  /* A button that is off is not drawn at all. If a state cannot be reached without it, it is lent to that state and the caption says so. */
+  const needed = [app.menu, app.dialog, app.entering && 'user'], lent = [];
+  const auto = names.length !== 1;
+  for (const [k, text] of [['user', 'User'], ...BUTTONS]) {
+    const set = ui['btn-' + k], on = set === 'on' || set === 'always' || set === 'auto' && auto, lend = !on && needed.includes(k);
+    if (lend) lent.push(text);
+    if (k === 'osk' && !on) osk = false;
+    $(k + 'btn').parentElement.toggleAttribute('hidden', !on && !lend);
+  }
+  $('layoutname').textContent = LAYOUTS[ui.names][layout][0];
+  for (const t of screen_.querySelectorAll('.tiptext')) t.toggleAttribute('hidden', t.previousElementSibling.id === app.menu + 'btn');
+
+  show('menu', app.menu && !app.dialog);
+  const fill = {
+    user: () => userMenu(names),
+    session: () => SESSIONS[ui.names].map((n, i) => item(n, i === session, () => { session = i; })),
+    access: () => ACCESS.map((n, i) => item(n, access[i], () => { access[i] = !access[i]; }, true)),
+    layout: () => LAYOUTS[ui.names].map(([, n], i) => item(n, i === layout, () => { layout = i; })),
+  }[app.menu];
+  $('menu').replaceChildren(...(fill ? fill() : []));
+  show('osk', osk);
+
+  show('cover', app.dialog); show('dialog', app.dialog);
+  for (const id of ['login', 'left', 'right', 'osk']) $(id).inert = !!app.dialog;
+  if (app.dialog) {
+    $('dialogtitle').textContent = DIALOGS[app.dialog][0];
+    $('confirm').textContent = DIALOGS[app.dialog][2];
+    show('icrestart', app.dialog === 'restart'); show('icshutdown', app.dialog === 'shutdown');
+    countdown();
+  }
+
+  const s = STATES[app.dialog || app.menu || base];
+  $('caption').textContent = note || (osk ? 'The on-screen keyboard covers the password field. This limit is accepted. Press a state to close it.' : s[2])
+    + lent.map(t => ` With these settings the ${t} button is hidden. It is shown here only because this state needs it.`).join('');
+  $('largename').textContent = s[0];
+  fit();
+  placeMenu();
+  placeTips();
+}
+
+/* ---------- Scale the whole screen to fit ---------- */
+let isLarge = false, zoom = false;
+function fit() {
+  const [, w, h] = SCREENS[ui.screen];
+  screen_.style.width = w + 'px'; screen_.style.height = h + 'px';
+  if (isLarge) {
+    const vw = $('largeview').clientWidth, vh = $('largeview').clientHeight;
+    const turn = w > h && vh > vw;
+    const k = (turn ? Math.min(vw / h, vh / w) : Math.min(vw / w, vh / h)) * (zoom ? 2.5 : 1);
+    const bw = (turn ? h : w) * k, bh = (turn ? w : h) * k, s = $('largestage').style;
+    s.width = bw + 'px'; s.height = bh + 'px'; s.left = Math.max(0, (vw - bw) / 2) + 'px'; s.top = Math.max(0, (vh - bh) / 2) + 'px';
+    screen_.style.transform = turn ? `translateX(${bw}px) rotate(90deg) scale(${k})` : `scale(${k})`;
+  } else {
+    const max = $('stagewrap').clientWidth, tall = window.innerHeight * (window.innerWidth < 700 ? 0.42 : 0.7);
+    const k = Math.min(max / w, tall / h);
+    $('stage').style.width = w * k + 'px'; $('stage').style.height = h * k + 'px';
+    screen_.style.transform = `scale(${k})`;
+  }
+}
+/* Zoomed in, start at the field: bottom centre of the mock screen, which is left centre when it is turned. */
+function setZoom(on) {
+  zoom = on;
+  $('largeview').classList.toggle('zoom', on);
+  $('zoom').setAttribute('aria-pressed', on);
+  fit();
+  const v = $('largeview'), turned = screen_.style.transform.includes('rotate');
+  v.scrollLeft = !on || turned ? 0 : (v.scrollWidth - v.clientWidth) / 2;
+  v.scrollTop = !on ? 0 : turned ? (v.scrollHeight - v.clientHeight) / 2 : v.scrollHeight;
+}
+function large(on) {
+  isLarge = on;
+  $('large').classList.toggle('open', on);
+  document.body.classList.toggle('locked', on);
+  document.querySelector('main').inert = on;
+  (on ? $('largestage') : $('stage')).append(screen_);
+  setZoom(false);
+  (on ? $('closelarge') : $('openlarge')).focus();
+}
+function step(d) {
+  const k = Object.keys(STATES);
+  pick('state', k[(k.indexOf(ui.state) + d + k.length) % k.length]);
+}
+
+$('osk').append(...Array.from({ length: 5 }, () => {
+  const row = document.createElement('div');
+  row.append(...Array.from({ length: 15 }, () => document.createElement('i')));
+  return row;
+}));
+$('controls').onchange = e => pick(e.target.name, e.target.type === 'checkbox' ? (e.target.checked ? 'on' : 'off') : e.target.value);
+$('controls').onsubmit = e => e.preventDefault();
+$('eye').onclick = () => { app.prompt[1] = !app.prompt[1]; render(); };
+$('oskbtn').onclick = () => { osk = !osk; acted(); };
+for (const k of ['user', 'session', 'access', 'layout']) $(k + 'btn').onclick = () => { app.menu = app.menu === k ? null : k; acted(); };
+$('suspendbtn').onclick = () => acted('The computer would suspend now.');
+for (const k of ['restart', 'shutdown']) $(k + 'btn').onclick = () => { openDialog(k); acted(); $('cancel').focus(); };
+$('cancel').onclick = () => { openDialog(null); acted(); };
+$('confirm').onclick = () => { const verb = DIALOGS[app.dialog][3]; openDialog(null); acted(`The computer would ${verb} now.`); };
+$('openlarge').onclick = () => large(true);
+$('closelarge').onclick = () => large(false);
+$('zoom').onclick = () => setZoom(!zoom);
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+window.addEventListener('keydown', e => { if (isLarge && e.key === 'Escape') large(false); });
+window.addEventListener('resize', fit);
+setInterval(countdown, 250);
+load('idle');
+render();
+</script>
+</body>
+</html>

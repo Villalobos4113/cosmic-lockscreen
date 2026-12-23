@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Says "ok", and nothing else, only if the patched login screen may start. If not, says why and fails.
+# The service runs this as root before greetd, as /opt/cosmic-login/check. scripts/login.sh installs
+# and runs it too. Nothing here may wait for ever: the login screen waits for it.
+cd "${0%/*}" || exit 1
+
+# First, because reading a FIFO, for example, would wait for ever.
+for f in cosmic-greeter-macos bin/cosmic-greeter greetd.toml built-for id sums check undo; do
+    if [ ! -f "$f" ] || [ -L "$f" ] || [ ! -s "$f" ]; then
+        echo "$PWD/$f is missing, empty or not a plain file"
+        exit 1
+    fi
+done
+# As the user of the login screen, because root can read everything. Not runuser: it opens a PAM session.
+# The full paths, so that the directories above count too.
+# shellcheck disable=SC2016 # for the inner sh
+if ! denied=$(timeout -k 1 5 setpriv --reuid cosmic-greeter --regid cosmic-greeter --init-groups \
+    sh -c 'for f; do [ -r "$f" ] && [ -x "$f" ] || { echo "$f"; exit 1; }; done' \
+    sh "$PWD/cosmic-greeter-macos" "$PWD/bin/cosmic-greeter" 2>&1); then
+    echo "the user cosmic-greeter cannot read and run our programs, or the test failed: ${denied:-no answer}"
+    exit 1
+fi
+built=$(cat built-for)
+# shellcheck disable=SC2016 # dpkg-query fills these in
+if ! installed=$(timeout -k 1 5 dpkg-query -W -f '${db:Status-Status} ${Version}' cosmic-greeter) ||
+    [ "$installed" != "installed $built" ]; then
+    echo "the package cosmic-greeter is '$installed', not 'installed $built', or dpkg-query failed"
+    exit 1
+fi
+# Our other files, and the packaged configuration of greetd that ours was made from.
+if [ "$(wc -l <sums)" != 7 ]; then
+    echo "$PWD/sums does not have 7 lines"
+    exit 1
+fi
+timeout -k 1 5 sha256sum -c --quiet sums && echo ok

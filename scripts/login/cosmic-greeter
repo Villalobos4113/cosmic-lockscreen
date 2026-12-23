@@ -1,0 +1,61 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Runs the patched login screen. If it cannot run or fails, runs the stock one.
+# Installed as /opt/cosmic-login/bin/cosmic-greeter by scripts/login.sh.
+dir=/opt/cosmic-login
+
+# stock <reason> [arguments]
+stock() {
+    (logger -t cosmic-login "stock login screen: $1" &)
+    shift
+    exec /usr/bin/cosmic-greeter "$@"
+}
+
+# Reading a FIFO, for example, would wait for ever.
+for f in id built-for; do
+    { [ -f "$dir/$f" ] && [ ! -L "$dir/$f" ] && [ -s "$dir/$f" ]; } ||
+        stock "$dir/$f is missing, empty or not a plain file" "$@"
+done
+# Every "try" has its own id, and the marks have it in their names. So a login screen that still runs
+# after a new "try" says nothing about the new files.
+id=$(cat "$dir/id")
+[ -n "$id" ] || stock "cannot read $dir/id" "$@"
+# One line for each start of the patched binary that has not ended well. A good end removes the file.
+# One line can come from outside, from a restart of the service for example. With two, something
+# fails (the compositor, for example): stock until the next reboot or install.
+mark=/run/cosmic-greeter/cosmic-login.$id.started
+# A login through the patched binary worked since "try". "keep" needs it, and also that $mark is
+# not there, so a bad end after the login needs no change here.
+worked=/run/cosmic-greeter/cosmic-login.$id.worked
+
+# The service has checked this too (see check), but the package can change while it runs.
+built=$(cat "$dir/built-for")
+# shellcheck disable=SC2016 # dpkg-query fills these in
+installed=$(/usr/bin/timeout -k 1 5 /usr/bin/dpkg-query -W -f '${db:Status-Status} ${Version}' cosmic-greeter) || installed=
+[ "$installed" = "installed $built" ] || stock "the package is '$installed', not 'installed $built', or dpkg-query failed" "$@"
+starts=0
+if [ -e "$mark" ] || [ -L "$mark" ]; then
+    { [ -f "$mark" ] && [ ! -L "$mark" ]; } || stock "$mark is not a plain file" "$@"
+    starts=$(wc -l <"$mark")
+fi
+# Also stock if the file cannot be read: then $starts is empty, and the test fails.
+[ "$starts" -lt 2 ] || stock "the last two starts of the patched one did not end well" "$@"
+echo start >>"$mark" || stock "cannot write $mark" "$@"
+
+# setpriv: if this shell is stopped, even with SIGKILL, the patched binary stops too.
+/usr/bin/setpriv --pdeathsig TERM "$dir/cosmic-greeter-macos" "$@"
+status=$?
+if [ "$status" = 0 ]; then
+    # It ends with 0 only after greetd has accepted a login.
+    touch "$worked"
+    rm -f "$mark"
+    exit 0
+fi
+
+# It also fails when the compositor, our parent, was stopped. Then there is no screen for the
+# stock one. The wait gives the compositor time to be gone.
+sleep 1
+read -r _ _ _ parent _ <"/proc/$$/stat"
+[ -n "$parent" ] && [ "$parent" != "$PPID" ] && exit 1
+# This start keeps its line, like any other bad end: the next start tries the patched one once more.
+stock "the patched one ended with status $status" "$@"

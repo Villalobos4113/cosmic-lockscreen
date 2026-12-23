@@ -4,38 +4,44 @@ What is true now. No history: that is in git.
 
 ## Now
 
-- The lock screen patch is written: one patch in `patches/`, only in `src/locker.rs`. PAM, locking, unlocking and the login greeter are unchanged.
-- The design in `docs/mockup.html` is approved: field always visible at the bottom, gradients at half strength. The clock follows COSMIC's own 12 h or 24 h setting.
-- `scripts/preview.sh` shows the lock screen in a window. `INSTALL.md` covers build, preview, install and undo.
+- Both screens are written, as three patches in `patches/`: the lock screen with the settings, the login screen, and the login screen preview. They do not change PAM or how the session is locked, unlocked or started.
+- Both follow the approved designs, `docs/mockup.html` and `docs/mockup-login.html`. The field is white at 0.10, with no blur, border or lock icon. The eye shows once something is typed.
+- `/etc/cosmic-lockscreen.conf` turns buttons on and off, on both screens. `cosmic-lockscreen.conf.example` has the names and the defaults.
+- `scripts/preview.sh` shows the lock screen in a window, and with `--login` the login screen.
+- `scripts/login.sh` installs the login screen next to the stock one: `try`, then `keep` (decision 10). Before greetd, the service runs `check` and starts the stock setup if something is missing or changed. So a changed file shows after a restart of the service or a reboot, a changed package version also after a log out. `INSTALL.md` covers both screens.
 - Upstream is pinned to cosmic-greeter 1.12.0, commit `55719f95d277c1b2b00aee866dd4aa7ef2fb193e`.
-- `main` only takes squash-merged pull requests, and the `build` check must pass. Private vulnerability reporting is on.
+- `main` has only an older lock screen patch. It takes squash-merged pull requests, and the `build` check must pass.
 
 ## Tested
 
-On a Pop!_OS 26.04 laptop with a 4K screen, as reported by the maintainer:
+On a Pop!_OS 26.04 laptop, by the maintainer, with the older lock screen patch from `main`: preview, per-user install, lock and unlock, suspend and wake, log out and in, reboot.
 
-- The preview, the per-user install, lock and unlock, suspend and wake, log out and in, and a reboot. The size matches the design, the wallpaper and the Wi-Fi, battery and suspend icons show, and the login screen looks stock.
+On a Pop!_OS 26.04 laptop, by the maintainer, with the login screen of this branch: preview, login and `sudo` on the text console, `try`, a login, suspend and wake, the test of the undo, `keep`, a reboot after it. The lock screen with the new password field is installed there too. So a real graphics card and Pop!_OS's own packages are covered, on one laptop.
 
-The `build` check passes on Ubuntu 26.04 with the patch.
+With software rendering only:
 
-In headless desktops with software rendering, on Debian 13:
-
-- In sway: wrong and right password, extra PAM prompts and messages, Caps Lock, layout menu, several sizes and scales, two screens, light and dark theme. The compositor stays locked when the lock screen is killed.
-- In a real `cosmic-comp`, through the preview script: wrong and right password, Ctrl+C.
-- An independent review of the patch and the script found no security problem. Its findings are fixed or listed as known limits, except one: the active password field has no highlight, as in the approved design.
+- Lock screen, in headless sway: passwords, PAM prompts, settings, sizes, scales, two screens. The compositor stays locked when the lock screen is killed.
+- Login screen, in headless sway with fakes: in 20 scenarios, the same requests to greetd as stock (nothing more was compared); menus, settings, messages, sizes, two screens.
+- `login.sh`, in an Ubuntu 26.04 container with real greetd, `sudo` and `cosmic-comp` and home-made packages: try, keep, undo, revert, refusals, crashes, restarts, a package update, missing and changed files.
+- Both previews, in a real `cosmic-comp`.
+- The `build` check builds the program, runs the unit tests and builds the login screen preview. All its steps also passed in a local Ubuntu 26.04 container.
 
 ## Not verified
 
-- On a real computer: the undo, the last resort, logging in on the text console, typing after switching layouts, two screens, and how the blur behind the field looks.
+- The login screen on a real computer: the restart and shut down buttons, two screens, menus and sizes in detail, stock after a crash or an apt update.
+- The lock screen on a real computer: the settings for its buttons, its undo, the last resort, typing after switching layouts, the on-screen keyboard as it is now, two screens.
 - Why the wallpaper was grey in the preview, and once on the desktop after logging in. A reboot fixed the desktop.
 
 ## Known limits, accepted
 
 - The on-screen keyboard covers the password field.
-- Text is faint on light wallpapers.
+- Text is faint on light wallpapers, in the field too (about 2:1).
+- A frozen or blank login screen, or a failure of the graphics, the compositor or greetd, is not handled: undo from the text console.
 - `README.md` has the full list.
 
 ## Next actions
 
-1. The maintainer merges pull request #3.
-2. When `cosmic-greeter` updates: move the pin and build again, or undo the install (`INSTALL.md`).
+1. The login screen pull request is open: the maintainer merges it.
+2. The fingerprint button for the lock screen: its design and its implementation plan are approved. The code starts after the login screen is merged. So far only the mockup and decision 11 exist, on branch `fingerprint`.
+3. When `cosmic-greeter` updates: move the pin, then build, preview and install again.
+4. Optional, for a later build: hide the password text again when the field is emptied, on both screens.

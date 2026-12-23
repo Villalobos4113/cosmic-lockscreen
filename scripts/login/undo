@@ -1,0 +1,81 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Back to the stock login screen. Usage: sudo /opt/cosmic-login/undo
+# It works when parts of the install are missing, and can run again.
+
+# remove <directory> <file>...
+# Deletes these files, and the directory if nothing else is in it. Never follows a link.
+# Sets status to 1 if one of the files stays, or may stay.
+remove() {
+    from=$1
+    shift
+    if [ -L "$from" ]; then
+        echo "error: $from is a link, so it was left alone." >&2
+        status=1
+        return
+    fi
+    for f in "$@"; do rm -f "$from/$f" || status=1; done
+    [ ! -d "$from" ] || rmdir "$from" 2>/dev/null ||
+        echo "$from was not removed. Something else is in it:" "$(ls -A "$from")" >&2
+}
+
+# A function, so that sh has read everything before the file deletes itself.
+main() {
+    if [ "$(id -u)" != 0 ]; then
+        echo "error: run this with sudo" >&2
+        exit 1
+    fi
+    echo "Going back to the stock login screen. THIS CLOSES ALL OPEN DESKTOP SESSIONS."
+    # The terminal may close with the session.
+    trap '' HUP INT PIPE
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    cd /
+    # Not at the same time as "try" or "keep". But whatever they do, this must go on.
+    if ! { command exec 9>/run/cosmic-login.lock && flock -w 15 9; }; then
+        echo "scripts/login.sh may still be running. Going on without waiting for it." >&2
+    fi
+
+    # Every step works alone: the service starts the stock login screen when it finds the drop-in
+    # without the files.
+    status=0
+    for base in /etc /run; do
+        remove "$base/systemd/system/cosmic-greeter.service.d" cosmic-login.conf cosmic-login.conf.new
+    done
+    sync
+    systemctl daemon-reload || status=1
+    for d in /opt/cosmic-login /opt/cosmic-login.new; do
+        # "bin" first, because it is in the other one. With a link there, only the link would go.
+        [ -L "$d" ] || remove "$d/bin" cosmic-greeter
+        remove "$d" cosmic-greeter-macos greetd.toml built-for id sums check undo
+    done
+    # The marks. Only names with the id of an install in them are ours, and never a directory.
+    h='[0123456789abcdef]'
+    h=$h$h$h$h
+    marks=/run/cosmic-greeter/cosmic-login.$h$h-$h-$h-$h-$h$h$h
+    for f in $marks.started $marks.worked; do
+        # Without a match, this is the pattern itself, and too long for rm.
+        [ -L "$f" ] || { [ -e "$f" ] && [ ! -d "$f" ]; } || continue
+        rm -f "$f" || status=1
+    done
+    if [ "$status" = 0 ]; then
+        echo "Removed."
+    else
+        echo "error: this did not work completely, see above. Going on." >&2
+    fi
+
+    # Another login screen may be in use. Without a link, this one may still run, or try to.
+    link=/etc/systemd/system/display-manager.service
+    used=$(readlink -f "$link")
+    if [ "${used##*/}" != cosmic-greeter.service ] &&
+        { [ -L "$link" ] || [ -e "$link" ] || [ "$(systemctl is-active cosmic-greeter.service)" = inactive ]; }; then
+        echo "Nothing was restarted, because cosmic-greeter is not the login screen in use."
+        exit "$status"
+    fi
+    echo "Restarting the login screen."
+    # After several crashes in a row, systemd refuses a restart until this.
+    systemctl reset-failed cosmic-greeter.service 2>/dev/null
+    # Last, because it closes the session, and maybe this script.
+    systemctl restart cosmic-greeter.service || status=1
+    exit "$status"
+}
+main "$@"; exit

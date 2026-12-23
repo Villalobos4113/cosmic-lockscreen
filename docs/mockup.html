@@ -53,6 +53,8 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
   display: flex; align-items: center; min-height: 44px; min-width: 44px; padding: 6px 14px; font-size: 15px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--card);
 }
+.opts input[type=checkbox]:checked + span::before { content: "\2713"; margin-right: 6px; }
+.sets { margin-top: 8px; }
 .opts input:checked + span { background: var(--pick); border-color: var(--pick); color: var(--pick-ink); }
 .opts input:focus-visible + span { outline: 3px solid var(--pick); outline-offset: 2px; }
 
@@ -62,6 +64,7 @@ tbody th { font-weight: 400; }
 tr.group th { padding-top: 22px; font-weight: 700; font-size: 15px; }
 .sw { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 1px solid var(--soft); border-radius: 3px; }
 li { margin-bottom: 8px; max-width: 75ch; }
+li ul { margin-top: 8px; padding-left: 20px; }
 .box { background: var(--warn); padding: 12px 14px; border-radius: 8px; max-width: none; }
 
 @media (max-width: 700px) {
@@ -120,9 +123,10 @@ body.locked { overflow: hidden; }
 #slot { min-height: var(--t-pill-h); display: flex; align-items: center; justify-content: center; max-width: var(--t-msg-w); text-align: center; }
 #pill {
   width: var(--t-pill-w); height: var(--t-pill-h); padding: 0 var(--t-pill-pad); display: flex; align-items: center; gap: 8px;
-  background: var(--t-pill-fill); border: var(--t-pill-bw) solid var(--t-pill-border); border-radius: calc(var(--t-pill-h) / 2);
+  background: var(--t-pill-fill); border-radius: calc(var(--t-pill-h) / 2);
 }
-#pill > .box32 { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 16px; margin: 0 calc(0px - var(--t-pill-bw)); }
+#pill.witheye { padding-right: var(--t-eye-pad); }
+#pill > .box32 { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 16px; }
 #pill > button.box32:hover { background: var(--t-btn-hover); }
 #field { flex: 1; min-width: 0; height: var(--t-field-line); line-height: var(--t-field-line); overflow: hidden; white-space: pre; text-align: left; display: flex; }
 #field .placeholder { color: var(--t-placeholder); }
@@ -162,6 +166,7 @@ body.locked { overflow: hidden; }
 <main>
   <h1>Cosmic Lockscreen: design mockup</h1>
   <p class="soft">The approved design: field always visible, 24 h clock, gradients at half their first strength. It is drawn at real logical pixels and scaled to fit. The user, the wallpapers and the avatar are invented.</p>
+  <p class="box"><b>Approved, with the light password field, the button settings and their defaults.</b> The patch in <code>patches/</code> has all of them.</p>
 
   <div id="work">
     <div id="stagewrap">
@@ -173,9 +178,10 @@ body.locked { overflow: hidden; }
   </div>
 
   <h2>Contrast</h2>
-  <p class="box"><b>On light wallpapers this design misses the contrast targets.</b> With the approved gradient on the light wallpaper, the error is 1.86:1, the clock 1.95, the date 2.26, the battery 2.37, the name 2.43 and the Caps Lock warning 2.84. On plain white the error is 1.57 and the clock 1.67. Only the typed password, its placeholder, the layout name and the menu pass. On the dark wallpaper everything passes. The lighter gradient is the maintainer's choice; the first, stronger one met every target.</p>
+  <p class="box"><b>On light wallpapers this design misses the contrast targets.</b> With the approved gradient on the light wallpaper, the error is 1.86:1, the clock 1.95, the date 2.26, the battery 2.37, the name 2.43 and the Caps Lock warning 2.84. On plain white the error is 1.57 and the clock 1.67. The weaker gradient is the maintainer's choice; the first, stronger one met every target. Weak text on light wallpapers is a limit the maintainer accepts.</p>
+  <p class="box"><b>The white text in the light field is also hard to read there. This limit is accepted too.</b> The placeholder and the typed text are 2.44 on the light wallpaper and 2.12 on plain white. The dark field of the installed patch has 5.51 and 4.89 for the placeholder. The field's edge, with no border, is 1.13 on the light wallpaper, 1.10 on plain white and 1.32 on the dark one; the target is 3. Its weakest parts can hardly be seen on any of them (1.06, 1.07 and 1.08). The maintainer chose this weak fill and accepts the weaker edge. On the dark wallpaper all text passes, except the dots while checking (3.78), which libcosmic dims.</p>
   <p id="weakest" class="box"></p>
-  <p class="soft">Measured from rendered pixels in Chromium with Open Sans: the text is hidden, the lightest pixel behind its box is taken, and the WCAG 2 ratio is worked out against the text colour. Target: 4.5 for small text, 3 for the clock and date. These are saved results, not live ones; measure again after changing a value.</p>
+  <p class="soft">Measured from rendered pixels in Chromium with Open Sans: the text is hidden, the lightest pixel behind its box is taken (in the field: the pixel closest to the text colour), and the WCAG 2 ratio is worked out against the text colour. The field's edge compares pixels 3 px inside and 3 px outside, all around it. Target: 4.5 for small text, 3 for the clock, the date, icons and the edge. These are saved results, not live ones; measure again after changing a value.</p>
   <table id="ratios"><thead></thead><tbody></tbody></table>
 
   <h2>Values</h2>
@@ -189,8 +195,21 @@ body.locked { overflow: hidden; }
   <ul>
     <li><b>Surface size.</b> Upstream draws its menu in a subsurface at most 866 px wide that starts 32 px from the top. This design needs one that covers the whole output. The sizes are set in <code>locker.rs</code>, in the output-created and info-update paths.</li>
     <li><b>Wallpaper.</b> The locker does not draw it. The compositor shows it behind the transparent lock surface.</li>
-    <li><b>On-screen keyboard.</b> It docks at the bottom, above the lock surface, and is at least 372 px high (5 rows of 68 px plus 32 px). It covers the password field in this design. Press the keyboard button in the mock screen to see it. This is accepted for now, as a known limit.</li>
-    <li><b>While checking.</b> The field has no input handler, so libcosmic dims its text and icons halfway to the theme's component colour. The style cannot turn that off. The value shown is for the default dark theme.</li>
+    <li><b>Field widget.</b> <code>secure_input</code> has both icons built in. Use <code>text_input</code> with <code>.password()</code> while the text is hidden, and add <code>.trailing_icon(..)</code>, the same button that <code>secure_input</code> builds, only when the eye must show. Masking, <code>on_input</code>, <code>on_submit</code> and the id work the same. The patch does it this way.</li>
+    <li><b>The eye comes and goes.</b> It shows once something is typed, on any PAM prompt. As upstream, that includes prompts whose text may be seen, such as a one-time code. Focus and cursor belong to the field, which is found again by its id, so they stay when the icon is added or removed. The height does change: 32 px of icon against 19.6 px of text. The two paddings in the table keep it at 40 px and keep the text in place.</li>
+    <li><b>Shown stays shown.</b> As upstream, if someone shows the password and then deletes it all, the next text is still shown. The eye is then gone until the first character is typed.</li>
+    <li><b>Placeholder.</b> "Enter Password" replaces only the prompt "Password", with or without a colon and spaces around it. Everything else is PAM's own text, so other languages and other questions are never hidden.</li>
+    <li><b>No blur.</b> The patch draws no blur behind the field, only the white fill.</li>
+    <li><b>Buttons that are off.</b> They are not added to the row, so there is no gap.</li>
+    <li><b>Settings file.</b> One file for both screens holds the button settings: <code>/etc/cosmic-lockscreen.conf</code>. If it is missing or broken, the defaults apply. <code>cosmic-lockscreen.conf.example</code> has the names of the settings.</li>
+    <li><b>What is lost when a button is off.</b>
+      <ul>
+        <li>Keyboard layout: seeing the current layout and picking one with the mouse. Super + Space should still go to the next layout: cosmic-comp allows that shortcut while locked. This was read in the source, not tried.</li>
+        <li>On-screen keyboard: opening it. No keyboard shortcut was found. Without a physical keyboard nobody can type the password.</li>
+        <li>Suspend: suspending from here. No keyboard shortcut was found that works while locked.</li>
+      </ul></li>
+    <li><b>On-screen keyboard.</b> It docks at the bottom, above the lock surface, and is at least 372 px high (5 rows of 68 px plus 32 px). It covers the password field in this design. Turn on its button and press it in the mock screen to see it. This is accepted for now, as a known limit.</li>
+    <li><b>While checking.</b> The field has no input handler, so libcosmic dims its text and icons halfway to the theme's component colour. The style cannot turn that off. The values are for the default dark theme, whose component colour is 46, 46, 46: white text becomes 151, 151, 151. The dimmed dots are weak: 3.78 on the dark wallpaper and 1.13 on the light one. The dimmed eye is 3.73 and 1.01, so on the light wallpaper it can hardly be seen.</li>
     <li><b>Show password while checking.</b> Upstream keeps the button active, and pressing it ends the "Authenticating..." state on screen. The mockup does the same.</li>
     <li><b>Caps Lock.</b> As upstream, the warning shows while a field can be edited: not while checking, and not for a message without a field. With an error, both lines show.</li>
     <li><b>After a wrong password.</b> The old dots stay until PAM asks again. The mockup shows the state after that: empty field, error still there.</li>
@@ -258,7 +277,6 @@ body.locked { overflow: hidden; }
     <div id="name" data-t="Name">Alex Rivera</div>
     <div id="slot">
       <div id="pill">
-        <span class="box32"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M4.500 7V5a3.500 3.500 0 0 1 7 0v2H13v7.500H3V7zM6.300 7h3.400V5a1.700 1.700 0 0 0-3.400 0z"/></svg></span>
         <span id="field"><i id="caret"></i><span id="value" data-t="Password field"></span></span>
         <button class="box32" id="eye" type="button">
           <svg class="ic" id="eyeopen" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 3C4.300 3 1.300 5 0 8c1.300 3 4.300 5 8 5s6.700-2 8-5c-1.300-3-4.300-5-8-5zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 1.800a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400z"/></svg>
@@ -277,7 +295,7 @@ body.locked { overflow: hidden; }
   <div id="buttons">
     <div class="tip"><button id="oskbtn" type="button" aria-label="On-screen keyboard"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M1.500 3.500h13A1.500 1.500 0 0 1 16 5v6a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 0 11V5a1.500 1.500 0 0 1 1.500-1.500zM2 5.500v1.600h1.600V5.500zm2.600 0v1.600h1.600V5.500zm2.600 0v1.600h1.600V5.500zm2.600 0v1.600h1.600V5.500zm2.600 0v1.600H14V5.500zM2 8.700v1.600h1.600V8.700zm2.600 0v1.600h6.800V8.700zm7.800 0v1.600H14V8.700z"/></svg></button><span class="tiptext">On-screen keyboard</span></div>
     <div class="tip"><button id="layoutbtn" type="button" aria-label="Keyboard layout"><span id="layoutname" data-t="Layout name"></span></button><span class="tiptext" id="layouttip">Keyboard layout</span></div>
-    <div class="tip"><button id="suspend" type="button" aria-label="Suspend"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.200 1.300A7 7 0 1 0 14.700 9.800 6 6 0 0 1 6.200 1.300z"/></svg></button><span class="tiptext">Suspend</span></div>
+    <div class="tip"><button id="suspendbtn" type="button" aria-label="Suspend"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.200 1.300A7 7 0 1 0 14.700 9.800 6 6 0 0 1 6.200 1.300z"/></svg></button><span class="tiptext">Suspend</span></div>
   </div>
   <div id="menu"></div>
   <div id="osk" aria-label="Area covered by the on-screen keyboard"></div>
@@ -287,14 +305,14 @@ body.locked { overflow: hidden; }
 <script>
 'use strict';
 /* One source for the drawing and the table.
-   [key, label, value, hook]. A number is px; [r,g,b,a] is a colour; {stops} is a gradient from top to bottom. */
+   [key, label, value, hook]. A number is px; a string is only for the table; [r,g,b,a] is a colour; {stops} is a gradient from top to bottom. An empty label: not in the table. */
 const W = [255, 255, 255, 1];
 const TOKENS = [
   ['Text'],
   ['text', 'Text and icons', W, 'text.class(theme::Text::Color), Icon via container icon_color. Fixed white: theme text is dark in light themes'],
   ['body-size', 'Small text size', 14, 'widget::text, weight Normal'],
   ['body-line', 'Small text line height', 21, 'line_height(LineHeight::Absolute)'],
-  ['icon', 'Icon size, field and buttons', 16, 'icon::from_name(..).size(16); fixed inside secure_input'],
+  ['icon', 'Icon size, field and buttons', 16, 'icon::from_name(..).size(16)'],
   ['Date and clock'],
   ['top-pad', 'Space above the date', 72, 'column padding'],
   ['date-size', 'Date size', 28, 'text(format_date()), font::semibold()'],
@@ -316,14 +334,13 @@ const TOKENS = [
   ['name-size', 'Name size', 20, 'text::title4 (20 px, line 30 px, Bold)'],
   ['name-line', 'Name line height', 30, 'text::title4'],
   ['Password pill'],
-  ['pill-w', 'Width', 280, 'secure_input(..).width()'],
-  ['pill-h', 'Height (radius is half)', 40, '32 px icon row plus padding of 4 px above and below'],
-  ['pill-pad', 'Padding, left and right', 8, 'secure_input(..).padding([4, 8]); the 8 px icon gap is fixed'],
-  ['pill-fill', 'Fill', [0, 0, 0, 0.45], 'theme::TextInput::Custom, Appearance.background'],
-  ['pill-bw', 'Border width', 1, 'Appearance.border_width, border_offset None'],
-  ['pill-border', 'Border', [255, 255, 255, 0.5], 'Appearance.border_color'],
+  ['pill-w', 'Width', 280, 'text_input(..).width()'],
+  ['pill-h', 'Height (radius is half)', 40, 'with the eye: its 32 px plus 4 px above and below; without: 19.6 px of text plus 10.2'],
+  ['pill-pad', 'Padding, left; and right without the eye', 16, 'padding([10.2, 16.0]), so that the height is still 40'],
+  ['eye-pad', 'Padding, right, with the eye', 8, 'padding: top 4, right 8, bottom 4, left 16'],
+  ['pill-fill', 'Fill, no border', [255, 255, 255, 0.10], 'theme::TextInput::Custom, Appearance.background, border_width 0'],
   ['field-line', 'Text line height', 20, 'default 1.4 at 14 px (19.6)'],
-  ['placeholder', 'Placeholder (the PAM prompt)', [222, 222, 222, 1], 'Appearance.placeholder_color'],
+  ['placeholder', 'Placeholder', W, 'Appearance.placeholder_color; "Enter Password" or the PAM prompt'],
   ['disabled', 'Text and icons while checking', [151, 151, 151, 1], 'Not a choice: libcosmic mixes white with the theme component.base, half each'],
   ['Status lines'],
   ['msg-w', 'Longest line; PAM text wraps here', 560, 'container max_width'],
@@ -338,6 +355,9 @@ const TOKENS = [
   ['btn-fill', 'Fill', [0, 0, 0, 0.4], 'theme::Button::Custom active'],
   ['btn-hover', 'Fill, pointer over', [255, 255, 255, 0.2], 'theme::Button::Custom hovered'],
   ['tip-fill', 'Tooltip fill', [22, 22, 22, 1], 'theme::Container::Tooltip in the default dark theme, 8 px padding'],
+  ['Button settings'],
+  ['set-suspend', 'Suspend', 'on (default), off', 'push(..) on the row only when on; the row spacing leaves no gap'],
+  ['set-others', 'On-screen keyboard, Keyboard layout', 'off (default), on', 'the same'],
   ['Layout menu'],
   ['menu-w', 'Width', 240, 'container width, as upstream'],
   ['menu-item', 'Item height', 36, 'menu::menu_button, as upstream'],
@@ -356,11 +376,19 @@ const TOKENS = [
 
 /* Saved by the measuring script: {"wallpaper/gradient": [[text, ratio, large, where], ...weakest first]} */
 const CONTRAST = /*CONTRAST*/{
-  "dark/on": [["Password dots while checking", 6.28, false, "large"], ["Field icons while checking", 6.31, true, "large"], ["Icons", 7.46, true, "laptop"], ["Menu item", 7.46, false, "laptop"], ["Error", 10.53, false, "large"], ["Password placeholder", 13.63, false, "large"], ["Name", 13.66, false, "large"], ["Prompt or message", 15.1, false, "large"], ["Authenticating", 15.93, false, "large"], ["Caps Lock warning", 15.93, false, "large"], ["Clock", 16.52, true, "laptop"], ["Date", 17.64, true, "large"], ["Battery", 18.16, false, "large"], ["Password dots", 18.33, false, "large"], ["Layout name", 18.84, false, "large"]],
-  "dark/off": [["Password dots while checking", 5.65, false, "large"], ["Field icons while checking", 5.69, true, "large"], ["Icons", 7.46, true, "laptop"], ["Menu item", 7.46, false, "laptop"], ["Error", 8.42, false, "large"], ["Name", 10.32, false, "large"], ["Prompt or message", 11.6, false, "large"], ["Password placeholder", 12.26, false, "large"], ["Authenticating", 12.73, false, "large"], ["Caps Lock warning", 12.73, false, "large"], ["Clock", 14.92, true, "laptop"], ["Date", 16.08, true, "large"], ["Password dots", 16.5, false, "large"], ["Battery", 16.69, false, "large"], ["Layout name", 17.27, false, "large"]],
-  "light/on": [["Error", 1.86, false, "large"], ["Clock", 1.95, true, "laptop"], ["Date", 2.26, true, "laptop"], ["Battery", 2.37, false, "large"], ["Icons", 2.37, true, "large"], ["Name", 2.43, false, "laptop"], ["Password dots while checking", 2.54, false, "large"], ["Field icons while checking", 2.54, true, "large"], ["Prompt or message", 2.75, false, "large"], ["Caps Lock warning", 2.84, false, "large"], ["Authenticating", 2.85, false, "large"], ["Password placeholder", 5.51, false, "large"], ["Password dots", 7.41, false, "large"], ["Menu item", 7.46, false, "laptop"], ["Layout name", 7.91, false, "laptop"]],
-  "light/off": [["Clock", 1.18, true, "laptop"], ["Name", 1.19, false, "laptop"], ["Date", 1.19, true, "large"], ["Battery", 1.2, false, "large"], ["Icons", 1.2, true, "large"], ["Prompt or message", 1.2, false, "large"], ["Error", 1.21, false, "portrait"], ["Caps Lock warning", 1.22, false, "large"], ["Authenticating", 1.22, false, "large"], ["Password dots while checking", 1.34, false, "large"], ["Field icons while checking", 1.34, true, "large"], ["Password placeholder", 2.91, false, "large"], ["Password dots", 3.92, false, "large"], ["Layout name", 4.17, false, "laptop"], ["Menu item", 7.46, false, "laptop"]],
-  "white/on": [["Error", 1.57, false, "laptop"], ["Clock", 1.67, true, "laptop"], ["Date", 1.92, true, "laptop"], ["Battery", 2.01, false, "laptop"], ["Icons", 2.01, true, "laptop"], ["Name", 2.07, false, "laptop"], ["Password dots while checking", 2.25, false, "laptop"], ["Field icons while checking", 2.25, true, "laptop"], ["Prompt or message", 2.32, false, "laptop"], ["Authenticating", 2.38, false, "laptop"], ["Caps Lock warning", 2.38, false, "laptop"], ["Password placeholder", 4.89, false, "laptop"], ["Layout name", 6.01, false, "laptop"], ["Password dots", 6.58, false, "laptop"], ["Menu item", 7.46, false, "laptop"]]
+  "dark/on": [["Menu item", 7.46, false, "laptop"], ["Error", 10.53, false, "large"], ["Name", 13.66, false, "large"], ["Prompt or message", 15.1, false, "large"], ["Authenticating", 15.93, false, "large"], ["Caps Lock warning", 15.93, false, "large"], ["Clock", 16.52, true, "laptop"], ["Date", 17.64, true, "large"], ["Battery", 18.16, false, "large"], ["Icons", 18.16, true, "large"], ["Layout name", 18.84, false, "large"]],
+  "dark/off": [["Menu item", 7.46, false, "laptop"], ["Error", 8.42, false, "large"], ["Name", 10.32, false, "large"], ["Prompt or message", 11.6, false, "large"], ["Authenticating", 12.73, false, "large"], ["Caps Lock warning", 12.73, false, "large"], ["Clock", 14.92, true, "laptop"], ["Date", 16.08, true, "large"], ["Battery", 16.69, false, "large"], ["Icons", 16.69, true, "large"], ["Layout name", 17.27, false, "large"]],
+  "light/on": [["Error", 1.86, false, "large"], ["Clock", 1.95, true, "laptop"], ["Date", 2.26, true, "laptop"], ["Battery", 2.37, false, "large"], ["Icons", 2.37, true, "large"], ["Name", 2.43, false, "laptop"], ["Prompt or message", 2.75, false, "large"], ["Caps Lock warning", 2.84, false, "large"], ["Authenticating", 2.85, false, "large"], ["Menu item", 7.46, false, "laptop"], ["Layout name", 7.91, false, "laptop"]],
+  "light/off": [["Clock", 1.18, true, "laptop"], ["Date", 1.19, true, "large"], ["Name", 1.19, false, "laptop"], ["Battery", 1.2, false, "large"], ["Icons", 1.2, true, "large"], ["Prompt or message", 1.2, false, "large"], ["Error", 1.21, false, "portrait"], ["Authenticating", 1.22, false, "large"], ["Caps Lock warning", 1.22, false, "large"], ["Layout name", 4.17, false, "laptop"], ["Menu item", 7.46, false, "laptop"]],
+  "white/on": [["Error", 1.57, false, "laptop"], ["Clock", 1.67, true, "laptop"], ["Date", 1.92, true, "laptop"], ["Battery", 2.01, false, "laptop"], ["Icons", 2.01, true, "laptop"], ["Name", 2.07, false, "laptop"], ["Prompt or message", 2.32, false, "laptop"], ["Authenticating", 2.38, false, "laptop"], ["Caps Lock warning", 2.38, false, "laptop"], ["Layout name", 6.01, false, "laptop"], ["Menu item", 7.46, false, "laptop"]]
+}/*END*/;
+/* The field. */
+const FIELD = /*FIELD*/{
+  "dark/on": [["Field edge, weakest point", 1.08, true, "portrait"], ["Field edge, middle value", 1.32, true, "portrait"], ["Eye button while checking", 3.73, true, "large"], ["Password dots while checking", 3.78, false, "large"], ["Eye button", 10.91, true, "large"], ["Placeholder", 11.04, false, "large"], ["Password dots", 11.04, false, "large"], ["Typed visible text", 11.04, false, "large"]],
+  "dark/off": [["Field edge, weakest point", 1.01, true, "portrait"], ["Field edge, middle value", 1.34, true, "portrait"], ["Eye button while checking", 2.88, true, "large"], ["Password dots while checking", 2.92, false, "large"], ["Eye button", 8.41, true, "large"], ["Placeholder", 8.54, false, "large"], ["Password dots", 8.54, false, "large"], ["Typed visible text", 8.54, false, "large"]],
+  "light/on": [["Eye button while checking", 1.01, true, "laptop"], ["Field edge, weakest point", 1.06, true, "portrait"], ["Field edge, middle value", 1.13, true, "large"], ["Password dots while checking", 1.13, false, "portrait"], ["Placeholder", 2.44, false, "large"], ["Password dots", 2.44, false, "large"], ["Eye button", 2.44, true, "large"], ["Typed visible text", 2.44, false, "large"]],
+  "light/off": [["Field edge, weakest point", 1.01, true, "large"], ["Field edge, middle value", 1.02, true, "large"], ["Placeholder", 1.18, false, "large"], ["Password dots", 1.18, false, "large"], ["Typed visible text", 1.18, false, "large"], ["Eye button", 1.19, true, "large"], ["Eye button while checking", 1.96, true, "laptop"], ["Password dots while checking", 2.36, false, "portrait"]],
+  "white/on": [["Field edge, weakest point", 1.07, true, "laptop"], ["Field edge, middle value", 1.1, true, "laptop"], ["Eye button while checking", 1.35, true, "laptop"], ["Password dots while checking", 1.36, false, "laptop"], ["Placeholder", 2.12, false, "laptop"], ["Password dots", 2.12, false, "laptop"], ["Eye button", 2.12, true, "laptop"], ["Typed visible text", 2.12, false, "laptop"]]
 }/*END*/;
 
 const rgba = c => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3]})`;
@@ -370,10 +398,11 @@ const css = v => typeof v === 'number' ? v + 'px' : Array.isArray(v) ? rgba(v)
 document.getElementById('stage').append(document.getElementById('screentpl').content.cloneNode(true));
 const $ = id => document.getElementById(id);
 const screen_ = $('screen');
-for (const [key, , v] of TOKENS) if (v !== undefined) screen_.style.setProperty('--t-' + key, css(v));
+for (const [key, , v] of TOKENS) if (v !== undefined && typeof v !== 'string') screen_.style.setProperty('--t-' + key, css(v));
 
 /* ---------- Table of values ---------- */
 for (const [key, label, v, hook] of TOKENS) {
+  if (label === '') continue;
   const tr = $('tokens').tBodies[0].insertRow();
   const th = document.createElement('th');
   tr.append(th);
@@ -383,6 +412,7 @@ for (const [key, label, v, hook] of TOKENS) {
   if (Array.isArray(v)) {
     const s = document.createElement('span'); s.className = 'sw'; s.style.background = rgba(v); td.append(s);
   }
+  if (typeof v === 'string') { td.textContent = v; tr.insertCell().textContent = hook; continue; }
   const lines = typeof v === 'number' ? [v + ' px']
     : Array.isArray(v) ? [`from_rgba8(${v.slice(0, 3).join(', ')}, ${v[3].toFixed(2)})`]
     : v.stops.map(([o, a]) => `add_stop(${o.toFixed(2)}, black ${a.toFixed(3)})`);
@@ -392,18 +422,23 @@ for (const [key, label, v, hook] of TOKENS) {
 
 /* ---------- State, with the same fields as upstream's App ---------- */
 const PW = 'Password: ';
+/* Only the plain English prompt gets our own words. Everything else is PAM's text. */
+const placeholder = prompt => /^Password:?$/.test(prompt.trim()) ? 'Enter Password' : prompt;
 const STATES = {
-  idle: ['Idle', { prompt: [PW, true, ''] }, 'The field shows the real PAM prompt. "Password: " is what pam_unix usually sends.'],
+  idle: ['Idle', { prompt: [PW, true, ''] }, 'PAM asks "Password: ", so the field says "Enter Password". The eye button appears once something is typed.'],
   typing: ['Typing', { prompt: [PW, true, 'example-1234'] }, 'Press the eye button in the field to show or hide the text.'],
   checking: ['Checking', { prompt: [PW, true, 'example-1234'], authenticating: true }, 'The field is locked and dimmed by libcosmic.'],
   wrong: ['Wrong password', { prompt: [PW, true, ''], error: true }, 'PAM has asked again, so the field is empty. The error stays until the next try.'],
   caps: ['Caps Lock', { prompt: [PW, true, ''], caps: true }, 'The Caps Lock warning is the first status line.'],
   capswrong: ['Caps Lock + wrong password', { prompt: [PW, true, ''], caps: true, error: true }, 'Both lines show, in upstream\'s order: Caps Lock first, then the error.'],
-  twofa: ['2FA prompt', { prompt: ['Verification code: ', true, ''] }, 'Example. The text "Verification code: " comes from the PAM module in use; others send other text.'],
+  twofa: ['2FA prompt', { prompt: ['Verification code: ', true, ''] }, 'Example. Any prompt other than "Password" is shown as the PAM module sent it.'],
+  code: ['Visible code', { prompt: ['One-time code: ', false, '123 456'] }, 'Example. The module asks for text that may be seen, so it is not hidden. As upstream, the eye button is there too, and pressing it hides the text.'],
   message: ['PAM message, no field', { prompt: ['Place your finger on the fingerprint reader', false, null] }, 'Example. A PAM module sent text and does not ask for input, so there is no field. The words are the module\'s own.'],
   menu: ['Layout menu', { prompt: [PW, true, ''], dropdown: true }, 'Opens upward from the layout button. The current layout has the check mark.'],
 };
 const LAYOUTS = [['us', 'English (US)'], ['latam', 'Spanish (Latin American)'], ['de', 'German']];
+/* The settings and their defaults. */
+const BUTTONS = [['osk', 'On-screen keyboard', 'off'], ['layout', 'Keyboard layout', 'off'], ['suspend', 'Suspend', 'on']];
 const SCREENS = { laptop: ['Laptop 1920 x 1200', 1920, 1200], large: ['Large 2560 x 1440', 2560, 1440], portrait: ['Portrait 1080 x 1920', 1080, 1920] };
 const CONTROLS = [
   ['state', 'State', Object.entries(STATES).map(([k, v]) => [k, v[0]])],
@@ -415,6 +450,22 @@ const CONTROLS = [
   ['battery', 'Battery', [['yes', 'Shown'], ['no', 'None']]],
   ['clock', 'Clock', [['24', '24 h'], ['12', '12 h']]],
 ];
+/* The button settings are controls of this page. The mock screen has no such controls. */
+function buttonSettings() {
+  const f = document.createElement('fieldset'), l = document.createElement('legend'), d = document.createElement('div'), sets = document.createElement('div');
+  f.className = 'wide'; d.className = 'opts'; sets.className = 'opts sets';
+  l.textContent = 'Bottom buttons (settings)';
+  for (const [k, text, def] of BUTTONS) {
+    const lab = document.createElement('label'), inp = document.createElement('input'), s = document.createElement('span');
+    inp.type = 'checkbox'; inp.name = 'btn-' + k; inp.checked = def === 'on'; ui[inp.name] = def; s.textContent = text;
+    lab.append(inp, s); d.append(lab);
+  }
+  for (const [text, value] of [['Defaults', null], ['All on', 'on'], ['All off', 'off']]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = text; b.onclick = () => allButtons(value); sets.append(b);
+  }
+  f.append(l, d, sets); $('controls').append(f);
+}
 const ui = {};
 for (const [name, title, opts] of CONTROLS) {
   ui[name] = opts[0][0];
@@ -427,6 +478,7 @@ for (const [name, title, opts] of CONTROLS) {
     lab.append(inp, s); d.append(lab);
   });
   $('controls').append(f);
+  if (name === 'screen') buttonSettings();
 }
 
 let app, layout = 0, osk = false;
@@ -434,9 +486,16 @@ function load(state) {
   const [, s] = STATES[state];
   app = { prompt: [...s.prompt], error: !!s.error, authenticating: !!s.authenticating, caps: !!s.caps, dropdown: !!s.dropdown };
 }
-function pick(name, value) {
+function check(name, value) {
   ui[name] = value;
-  document.querySelector(`input[name=${name}][value="${value}"]`).checked = true;
+  for (const i of document.querySelectorAll(`input[name="${name}"]`)) i.checked = i.type === 'checkbox' ? value === 'on' : i.value === value;
+}
+function allButtons(value) {
+  for (const [k, , def] of BUTTONS) check('btn-' + k, value || def);
+  render();
+}
+function pick(name, value) {
+  check(name, value);
   if (name === 'state') { load(value); osk = false; }
   render();
 }
@@ -457,20 +516,26 @@ function render() {
   show('face', ui.avatar === 'yes'); show('noface', ui.avatar === 'no');
 
   show('pill', showPill); show('message', !showPill);
-  $('message').textContent = text.trim();
+  $('message').textContent = field ? placeholder(text).trim() : text.trim();
   $('pill').classList.toggle('off', app.authenticating);
-  $('value').textContent = value ? (secret ? '\u2022'.repeat(value.length) : value) : text;
+  $('value').textContent = value ? (secret ? '\u2022'.repeat(value.length) : value) : placeholder(text);
   $('value').className = value ? '' : 'placeholder';
   $('field').style.flexDirection = value ? 'row-reverse' : 'row';
   $('field').style.justifyContent = value ? 'flex-end' : 'flex-start';
   show('caret', !app.authenticating);
+  const eye = !!value;
+  $('pill').classList.toggle('witheye', eye); show('eye', eye);
   show('eyeopen', secret); show('eyeshut', !secret);
-  $('eye').setAttribute('aria-label', secret ? 'Show password' : 'Hide password');
+  $('eye').setAttribute('aria-label', secret ? 'Show text' : 'Hide text');
 
   show('caps', field && app.caps && !app.authenticating);
   show('auth', app.authenticating);
   show('error', app.error && !app.authenticating);
 
+  /* A button that is off is not drawn at all. The layout menu state cannot be reached without its button, so it is lent to that state and the caption says so. */
+  const on = k => ui['btn-' + k] === 'on', lend = app.dropdown && !on('layout');
+  if (!on('osk')) osk = false;
+  for (const [k] of BUTTONS) $(k + 'btn').parentElement.toggleAttribute('hidden', !on(k) && !(k === 'layout' && lend));
   $('layoutname').textContent = LAYOUTS[layout][0];
   show('menu', app.dropdown); show('layouttip', !app.dropdown);
   $('menu').replaceChildren(...LAYOUTS.map(([, desc], i) => {
@@ -483,25 +548,25 @@ function render() {
   }));
   show('osk', osk);
 
-  $('caption').textContent = osk ? 'The on-screen keyboard covers the password field. Press a state to close it. See "What the patch has to know".' : STATES[ui.state][2];
+  $('caption').textContent = (osk ? 'The on-screen keyboard covers the password field. Press a state to close it. See "What the patch has to know".' : STATES[ui.state][2])
+    + (lend ? ' With these settings the Keyboard layout button is hidden. It is shown here only because this state needs it.' : '');
   $('largename').textContent = STATES[ui.state][0];
   contrast();
   fit();
 }
 
 function contrast() {
-  const rows = CONTRAST[`${ui.wall}/${ui.scrim}`];
+  const rows = [...CONTRAST[`${ui.wall}/${ui.scrim}`], ...FIELD[`${ui.wall}/${ui.scrim}`]].sort((a, b) => a[1] - b[1]);
   const head = `${ui.wall === 'dark' ? 'Dark' : 'Light'} wallpaper, gradient ${ui.scrim}`;
-  if (!rows) { $('weakest').textContent = `${head}: not measured.`; return; }
   const r = n => n.toFixed(2);
   const bad = rows.filter(x => x[1] < (x[2] ? 3 : 4.5));
-  const weakest = list => [false, true].map(big => list.find(x => x[2] === big && !/icons/i.test(x[0])))
+  const weakest = list => [false, true].map(big => list.find(x => x[2] === big && !/icon|eye|edge/i.test(x[0])))
     .map(x => `"${x[0]}" at ${r(x[1])}:1 (${x[2] ? 'large' : 'small'} text)`).join(' and ');
-  const white = CONTRAST['white/on'];
+  const white = [...CONTRAST['white/on'], ...FIELD['white/on']].sort((a, b) => a[1] - b[1]);
   $('weakest').textContent = `${head}: the weakest are ${weakest(rows)}. `
     + (bad.length ? `Below target: ${bad.map(x => x[0]).join(', ')}. ` : 'Everything meets its target. ')
-    + (white ? `On a plain white wallpaper, the worst case, with the gradient on: ${weakest(white)}.` : '');
-  $('ratios').tHead.innerHTML = '<tr><th>Text</th><th>Ratio</th><th>Target</th><th>Weakest screen</th></tr>';
+    + `On a plain white wallpaper, the worst case, with the gradient on: ${weakest(white)}.`;
+  $('ratios').tHead.innerHTML = '<tr><th>What</th><th>Ratio</th><th>Target</th><th>Weakest screen</th></tr>';
   $('ratios').tBodies[0].replaceChildren(...rows.map(x => {
     const tr = document.createElement('tr');
     [x[0], r(x[1]) + ':1', x[2] ? '3' : '4.5', x[3]].forEach(t => { tr.insertCell().textContent = t; });
@@ -547,7 +612,7 @@ $('osk').append(...Array.from({ length: 5 }, () => {
   row.append(...Array.from({ length: 15 }, () => document.createElement('i')));
   return row;
 }));
-$('controls').onchange = e => pick(e.target.name, e.target.value);
+$('controls').onchange = e => pick(e.target.name, e.target.type === 'checkbox' ? (e.target.checked ? 'on' : 'off') : e.target.value);
 $('controls').onsubmit = e => e.preventDefault();
 $('eye').onclick = () => {
   app.prompt[1] = !app.prompt[1];

@@ -18,7 +18,7 @@ In pull requests to this repo, say if you used AI.
 
 1. Install the packages and run `just setup` (see the [README](README.md)).
 2. Edit and commit in `upstream/`, on branch `cosmic-lockscreen`. One logical change per commit, no merge commits.
-3. Run `just build`.
+3. Run `just build`, `just test` and `just build-preview`. All must pass. The build check on pull requests runs the same three.
 4. Run `just export`. It rewrites `patches/` from your commits.
 5. Commit the result here and open a pull request. Say what you tested.
 
