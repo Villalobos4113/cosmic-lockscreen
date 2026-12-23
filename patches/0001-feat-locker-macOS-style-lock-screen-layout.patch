@@ -7,13 +7,37 @@ Draw the lock screen over the whole output: date and clock at the top,
 avatar, name and password field at the bottom, status at the top right
 and buttons at the bottom right. Text is white over soft gradients.
 
+The password field is always 40 px high, white at 10 % with no border,
+no blur and no lock icon. The eye button is there once something is typed. The
+plain password prompt is shown as "Enter Password"; every other prompt
+shows PAM's own text. The prompt kept in the state is not changed.
+
+/etc/cosmic-lockscreen.conf turns buttons on and off. The on-screen
+keyboard and layout buttons are off by default. A bad line is ignored,
+and a file that cannot be used means the defaults.
+
+The parts of the view are shared functions, for the login screen.
+
 PAM, locking, unlocking and the greeter are not changed.
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_017ww5wsjsddwCDjVgpLdDUH
+Claude-Session: https://claude.ai/code/session_017ww5wsmkVpXzwPYEUwZz1x
 
+diff --git a/src/lib.rs b/src/lib.rs
+index afae9b5ac7954c8a2de8c52b830af4649cefd0e2..ec7ee5b94ea5e2f7f80fdcde87918fc7060d3ddc 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -20,6 +20,8 @@ mod networkmanager;
+ 
+ mod platform;
+ 
++mod settings;
++
+ #[cfg(feature = "upower")]
+ mod upower;
+ 
 diff --git a/src/locker.rs b/src/locker.rs
-index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c52c536d9 100644
+index 372653c3f5cd0e499d63a82185ad915ec64274c5..3c813ba38a6ffc6c122c3ee57caf1b19057503ca 100644
 --- a/src/locker.rs
 +++ b/src/locker.rs
 @@ -4,7 +4,7 @@
@@ -34,16 +58,18 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
  };
  use cosmic::surface::action::LiveSettings;
  use cosmic::{Element, executor, surface, theme, widget};
-@@ -35,7 +35,7 @@ use tracing_subscriber::{EnvFilter, fmt};
+@@ -35,8 +35,9 @@ use tracing_subscriber::{EnvFilter, fmt};
  use wayland_client::Proxy;
  use wayland_client::protocol::wl_output::WlOutput;
  
 -use crate::common::{self, Common, DEFAULT_MENU_ITEM_HEIGHT, MAX_WIDTH};
 +use crate::common::{self, Common, DEFAULT_MENU_ITEM_HEIGHT};
  use crate::fl;
++use crate::settings::Buttons;
  
  /// Minimum time duration of a PAM attempt.
-@@ -44,6 +44,91 @@ use crate::fl;
+ ///
+@@ -44,6 +45,387 @@ use crate::fl;
  /// this duration before retrying.
  const PAM_MIN_ATTEMPT_DURATION: Duration = Duration::from_millis(500);
  
@@ -110,13 +136,13 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
 +    fn style(theme: &cosmic::Theme) -> widget::text_input::Appearance {
 +        let cosmic = theme.cosmic();
 +        widget::text_input::Appearance {
-+            background: Color::from_rgba(0.0, 0.0, 0.0, 0.45).into(),
++            background: Color::from_rgba(1.0, 1.0, 1.0, 0.1).into(),
 +            border_radius: 20.0.into(),
 +            border_offset: None,
-+            border_width: 1.0,
-+            border_color: Color::from_rgba(1.0, 1.0, 1.0, 0.5),
++            border_width: 0.0,
++            border_color: Color::TRANSPARENT,
 +            label_color: Color::WHITE,
-+            placeholder_color: Color::from_rgb8(222, 222, 222),
++            placeholder_color: Color::WHITE,
 +            selected_text_color: cosmic.on_accent_color().into(),
 +            icon_color: Some(Color::WHITE),
 +            text_color: Some(Color::WHITE),
@@ -132,10 +158,322 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
 +    }
 +}
 +
++// The parts that the lock screen and the login screen share.
++
++/// The date and the clock.
++pub(crate) fn clock<'a, M: 'a>(time: &crate::time::Time, military_time: bool) -> Element<'a, M> {
++    let line = |text: String, size: f32, line_height: f32| {
++        widget::text(text)
++            .size(size)
++            .line_height(LineHeight::Absolute(line_height.into()))
++            .font(cosmic::font::semibold())
++    };
++    iced::widget::column![
++        line(time.format_date(), 28.0, 40.0),
++        line(time.format_time(military_time), 120.0, 132.0),
++    ]
++    .align_x(Alignment::Center)
++    .into()
++}
++
++/// The network and battery icons.
++pub(crate) fn status_row<'a, M: 'a>(common: &Common<M>) -> Element<'a, M> {
++    let mut status_row = widget::row::with_capacity(2).padding(24.0).spacing(12.0);
++
++    if let Some(network_icon) = common.network_icon_opt.as_ref() {
++        status_row = status_row.push(network_icon.clone().size(20));
++    }
++
++    if let Some((power_icon, power_percent)) = &common.power_info_opt {
++        status_row = status_row.push(
++            iced::widget::row![
++                power_icon.clone().size(20),
++                widget::text(format!("{:.0}%", power_percent)),
++            ]
++            .spacing(4.0)
++            .align_y(Alignment::Center),
++        );
++    }
++
++    status_row.into()
++}
++
++/// The user's picture, or a placeholder.
++pub(crate) fn avatar<'a, M: 'a>(icon: Option<&'a widget::image::Handle>) -> Element<'a, M> {
++    match icon {
++        Some(icon_handle) => widget::image(icon_handle)
++            .width(Length::Fixed(80.0))
++            .height(Length::Fixed(80.0))
++            // tiny-skia does not scale this radius. It is clamped to half the
++            // picture, so a very large one gives a circle at every scale.
++            .border_radius([1000.0; 4])
++            .content_fit(iced::ContentFit::Fill)
++            .into(),
++        None => widget::container(widget::icon::from_svg_bytes(PERSON_SVG).icon().size(40))
++            .center(Length::Fixed(80.0))
++            .class(theme::Container::custom(|_| widget::container::Style {
++                background: Some(Color::from_rgba(1.0, 1.0, 1.0, 0.2).into()),
++                border: Border {
++                    radius: 40.0.into(),
++                    width: 1.0,
++                    color: Color::from_rgba(1.0, 1.0, 1.0, 0.4),
++                },
++                ..Default::default()
++            }))
++            .into(),
++    }
++}
++
++/// A tracked point that `Common` turns into no blur at all, because it is less than 1 px wide.
++/// The flag in the id is true for the menu.
++///
++/// The field is not blurred, but `Common` only blurs an open menu when the surface has a
++/// rectangle with the flag false too. This point is that rectangle.
++pub(crate) fn no_blur<'a, M: 'static>(common: &Common<M>, id: (SurfaceId, bool)) -> Element<'a, M> {
++    // Not 0, because iced does not draw, and so does not track, an empty rectangle.
++    let point = widget::space::vertical().width(0.5).height(0.5);
++    match &common.rectangle_tracker {
++        Some(t) => Element::from(t.container(id, point)),
++        None => point.into(),
++    }
++}
++
++/// The place of the field when there is none, with a text or empty. It is as high as the field,
++/// so that nothing moves.
++pub(crate) fn field_slot<'a, M: 'static>(
++    text: impl Into<std::borrow::Cow<'a, str>> + 'a,
++) -> Element<'a, M> {
++    iced::widget::row![
++        widget::space::vertical().height(40),
++        widget::text(text).center()
++    ]
++    .align_y(Alignment::Center)
++    .into()
++}
++
++/// The look of a text field: 280 x 40 px. The text is 19.6 px high.
++pub(crate) fn field<M: Clone + 'static>(
++    input: widget::TextInput<'_, M>,
++) -> widget::TextInput<'_, M> {
++    input
++        .style(text_input_class())
++        .width(Length::Fixed(280.0))
++        .padding([10.2, 16.0])
++}
++
++/// The text shown in an empty field. Only the plain password prompt gets other words, all else is
++/// PAM's own text. The case must match: PAM modules write "Password", so another spelling comes
++/// from a module with its own wording, which is shown as it is.
++fn placeholder(prompt: &str) -> &str {
++    let trimmed = prompt.trim();
++    if trimmed.strip_suffix(':').unwrap_or(trimmed).trim_end() == "Password" {
++        "Enter Password"
++    } else {
++        prompt
++    }
++}
++
++/// The field for a PAM prompt, without its input handlers.
++pub(crate) fn prompt_field<'a, M: From<common::Message> + Clone + 'static>(
++    common: &Common<M>,
++    surface_id: SurfaceId,
++    prompt: &'a str,
++    secret: bool,
++    value: &'a str,
++) -> widget::TextInput<'a, M> {
++    let text_input_id = common
++        .surface_names
++        .get(&surface_id)
++        .and_then(|id| common.text_input_ids.get(id))
++        .cloned()
++        .unwrap_or_else(|| cosmic::widget::Id::new("text_input"));
++
++    let mut text_input = field(widget::text_input(placeholder(prompt), value)).id(text_input_id);
++
++    if secret {
++        text_input = text_input.password();
++    }
++
++    // The same button as in `secure_input`, but only when there is something to show.
++    if !value.is_empty() {
++        text_input = text_input
++            .trailing_icon(
++                widget::button::custom(
++                    widget::icon::from_name(if secret {
++                        "document-properties-symbolic"
++                    } else {
++                        "image-red-eye-symbolic"
++                    })
++                    .size(16),
++                )
++                .class(theme::Button::Icon)
++                .padding(8)
++                .on_press(
++                    common::Message::Prompt(prompt.to_string(), !secret, Some(value.to_string()))
++                        .into(),
++                )
++                .into(),
++            )
++            // The button is 32 px high, so this keeps the field at 40 px.
++            .padding(iced::Padding {
++                top: 4.0,
++                right: 8.0,
++                bottom: 4.0,
++                left: 16.0,
++            });
++    }
++
++    text_input
++}
++
++pub(crate) fn authenticating<'a, M: Clone + 'static>() -> Element<'a, M> {
++    widget::row::with_capacity(2)
++        .spacing(8.0)
++        .align_y(Alignment::Center)
++        .push(
++            widget::indeterminate_circular()
++                .size(16.0)
++                .bar_color(Color::WHITE),
++        )
++        .push(widget::text(fl!("authenticating")))
++        .into()
++}
++
++pub(crate) fn error_text<'a, M: 'a>(error: &'a str) -> Element<'a, M> {
++    widget::text(error)
++        .class(theme::Text::Color(Color::from_rgb8(255, 196, 189)))
++        .center()
++        .into()
++}
++
++/// A round button with a tooltip above it.
++pub(crate) fn icon_button<'a, M: Clone + 'static>(
++    icon: &'static str,
++    label: String,
++    message: M,
++) -> Element<'a, M> {
++    widget::tooltip(
++        widget::button::custom(widget::icon::from_name(icon))
++            .class(button_class())
++            .padding(12.0)
++            .on_press(message),
++        widget::text(label),
++        widget::tooltip::Position::Top,
++    )
++    .into()
++}
++
++/// The button with the name of the keyboard layout.
++pub(crate) fn layout_button<'a, M: Clone + 'static>(
++    common: &Common<M>,
++    message: M,
++) -> Element<'a, M> {
++    widget::tooltip(
++        widget::container(
++            widget::button::custom(
++                widget::text(
++                    common
++                        .active_layouts
++                        .get(common.current_keyboard_layout)
++                        .map(|x| x.name())
++                        .unwrap_or_default(),
++                )
++                .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
++                .height(16)
++                .center(),
++            )
++            .class(button_class())
++            .padding(12.0)
++            .on_press(message),
++        )
++        .max_width(80),
++        widget::text(fl!("keyboard-layout")),
++        widget::tooltip::Position::Top,
++    )
++    .into()
++}
++
++pub(crate) fn button_row<'a, M: 'a>(buttons: Vec<Element<'a, M>>) -> Element<'a, M> {
++    widget::row::with_children(buttons)
++        .padding(24.0)
++        .spacing(8.0)
++        .into()
++}
++
++/// Puts the parts in their places, over the whole surface.
++pub(crate) fn screen<'a, M: Clone + 'static>(
++    common: &Common<M>,
++    surface_id: SurfaceId,
++    clock: Element<'a, M>,
++    status_row: Element<'a, M>,
++    login: impl Into<Element<'a, M>>,
++    login_bottom: f32,
++    left_buttons: Vec<Element<'a, M>>,
++    right_buttons: Vec<Element<'a, M>>,
++) -> Element<'a, M> {
++    // Fixed white, because the wallpaper is behind it and not a theme colour.
++    // Tooltips and menus are overlays and do not inherit it.
++    widget::container(
++        iced::widget::stack![
++            // Below the clock, because the two shades overlap on short screens
++            widget::container(
++                widget::container(widget::space::horizontal())
++                    .height(Length::Fixed(480.0))
++                    .class(shade(BOTTOM_SHADE)),
++            )
++            .align_bottom(Length::Fill),
++            widget::container(clock)
++                .align_x(Alignment::Center)
++                .padding([72.0, 0.0, 0.0, 0.0])
++                .width(Length::Fill)
++                .height(Length::Fixed(460.0))
++                .class(shade(TOP_SHADE)),
++            widget::container(login)
++                .align_x(Alignment::Center)
++                .align_y(Alignment::End)
++                .padding([0.0, 0.0, login_bottom, 0.0])
++                .width(Length::Fill)
++                .height(Length::Fill),
++            widget::container(status_row).align_right(Length::Fill),
++            widget::container(button_row(left_buttons))
++                .align_left(Length::Fill)
++                .align_bottom(Length::Fill),
++            widget::container(button_row(right_buttons))
++                .align_right(Length::Fill)
++                .align_bottom(Length::Fill),
++            no_blur(common, (surface_id, false)),
++        ]
++        .width(Length::Fill)
++        .height(Length::Fill),
++    )
++    .class(theme::Container::custom(|_| widget::container::Style {
++        icon_color: Some(Color::WHITE),
++        text_color: Some(Color::WHITE),
++        ..Default::default()
++    }))
++    .into()
++}
++
  fn lockfile_opt() -> Option<PathBuf> {
      let runtime_dir = dirs::runtime_dir()?;
      let session_id = env::var("XDG_SESSION_ID").ok()?;
-@@ -328,33 +413,34 @@ pub struct App {
+@@ -94,6 +476,7 @@ pub fn main(user: pwd::Passwd) -> Result<(), Box<dyn std::error::Error>> {
+             .map(widget::image::Handle::from_bytes),
+         user_data,
+         lockfile_opt: lockfile_opt(),
++        buttons: Buttons::load(),
+         #[cfg(feature = "logind")]
+         logind_available: crate::logind::is_available(),
+         #[cfg(not(feature = "logind"))]
+@@ -259,6 +642,7 @@ pub struct Flags {
+     user_data: UserData,
+     user_icon: Option<widget::image::Handle>,
+     lockfile_opt: Option<PathBuf>,
++    buttons: Buttons,
+     logind_available: bool,
+ }
+ 
+@@ -328,37 +712,7 @@ pub struct App {
  
  impl App {
      fn menu(&self, surface_id: SurfaceId) -> Element<'_, Message> {
@@ -151,45 +489,43 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
 -            window_width
 -        };
 -        let left_element = {
-+        let (date_time_column, status_row, button_row) = {
-             let military_time = self.flags.user_data.time_applet_config.military_time;
+-            let military_time = self.flags.user_data.time_applet_config.military_time;
 -            let date_time_column = self.common.time.date_time_widget(military_time);
-+            let time = &self.common.time;
-+            let line = |text: String, size: f32, line_height: f32| {
-+                widget::text(text)
-+                    .size(size)
-+                    .line_height(LineHeight::Absolute(line_height.into()))
-+                    .font(cosmic::font::semibold())
-+            };
-+            let date_time_column = iced::widget::column![
-+                line(time.format_date(), 28.0, 40.0),
-+                line(time.format_time(military_time), 120.0, 132.0),
-+            ]
-+            .align_x(Alignment::Center);
- 
+-
 -            let mut status_row = widget::row::with_capacity(2).padding(16.0).spacing(12.0);
-+            let mut status_row = widget::row::with_capacity(2).padding(24.0).spacing(12.0);
- 
-             if let Some(network_icon) = self.common.network_icon_opt.as_ref() {
+-
+-            if let Some(network_icon) = self.common.network_icon_opt.as_ref() {
 -                status_row = status_row.push(network_icon.clone());
-+                status_row = status_row.push(network_icon.clone().size(20));
-             }
- 
-             if let Some((power_icon, power_percent)) = &self.common.power_info_opt {
-                 status_row = status_row.push(
-                     iced::widget::row![
+-            }
+-
+-            if let Some((power_icon, power_percent)) = &self.common.power_info_opt {
+-                status_row = status_row.push(
+-                    iced::widget::row![
 -                        power_icon.clone(),
-+                        power_icon.clone().size(20),
-                         widget::text(format!("{:.0}%", power_percent)),
-                     ]
-+                    .spacing(4.0)
-                     .align_y(Alignment::Center),
-                 );
-             }
-@@ -424,25 +510,31 @@ impl App {
+-                        widget::text(format!("{:.0}%", power_percent)),
+-                    ]
+-                    .align_y(Alignment::Center),
+-                );
+-            }
+-
++        let right_buttons = {
+             //TODO: move code for custom dropdowns to libcosmic
+             let menu_checklist = |label, value, message| {
+                 Element::from(
+@@ -377,6 +731,8 @@ impl App {
+                         widget::space::horizontal().width(Length::Fixed(8.0)).into(),
+                         widget::text(label)
+                             .align_x(iced::alignment::Horizontal::Left)
++                            .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
++                            .width(Length::Fill)
+                             .into(),
+                     ])
+                     .on_press(message),
+@@ -423,26 +779,12 @@ impl App {
+                 }
              };
  
-             let mut input_button = widget::popover(
+-            let mut input_button = widget::popover(
 -                widget::container(
 -                    widget::button::custom(
 -                        widget::text(
@@ -198,43 +534,27 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
 -                                .get(self.common.current_keyboard_layout)
 -                                .map(|x| x.name())
 -                                .unwrap_or_default(),
-+                // Inside the popover, so that the open menu replaces the tooltip.
-+                widget::tooltip(
-+                    widget::container(
-+                        widget::button::custom(
-+                            widget::text(
-+                                self.common
-+                                    .active_layouts
-+                                    .get(self.common.current_keyboard_layout)
-+                                    .map(|x| x.name())
-+                                    .unwrap_or_default(),
-+                            )
-+                            .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
-+                            .height(16)
-+                            .center(),
-                         )
+-                        )
 -                        .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
 -                        .height(16)
 -                        .center(),
-+                        .class(button_class())
-+                        .padding(12.0)
-+                        .on_press(Message::DropdownToggle(Dropdown::Keyboard)),
-                     )
+-                    )
 -                    .padding(12.0)
 -                    .on_press(Message::DropdownToggle(Dropdown::Keyboard)),
 -                )
 -                .max_width(80),
-+                    .max_width(80),
-+                    widget::text(fl!("keyboard-layout")),
-+                    widget::tooltip::Position::Top,
-+                ),
-             )
+-            )
 -            .position(widget::popover::Position::Bottom);
++            // The tooltip is inside the popover, so that the open menu replaces it.
++            let mut input_button = widget::popover(layout_button(
++                &self.common,
++                Message::DropdownToggle(Dropdown::Keyboard),
++            ))
 +            .position(widget::popover::Position::Top);
              if matches!(self.dropdown_opt, Some(Dropdown::Keyboard)) {
                  let mut items = Vec::with_capacity(self.common.active_layouts.len());
                  for (i, layout) in self.common.active_layouts.iter().enumerate() {
-@@ -452,7 +544,9 @@ impl App {
+@@ -452,91 +794,40 @@ impl App {
                          Message::KeyboardLayout(i),
                      ));
                  }
@@ -244,32 +564,52 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
 +                    .popup(widget::container(dropdown_menu(items)).padding([0.0, 24.0, 8.0, 0.0]));
              }
  
-             //TODO: implement these buttons
-@@ -466,75 +560,84 @@ impl App {
-                 */
-                 widget::tooltip(
-                     widget::button::custom(widget::icon::from_name("input-keyboard-symbolic"))
-+                        .class(button_class())
-                         .padding(12.0)
-                         .on_press(Message::Common(common::Message::OnScreenKeyboard)),
-                     widget::text(fl!("on-screen-keyboard")),
-                     widget::tooltip::Position::Top,
-                 ),
+-            //TODO: implement these buttons
+-            let mut button_row = iced::widget::row![
+-                /*TODO: greeter accessibility options
+-                widget::button::custom(widget::icon::from_name(
+-                    "applications-accessibility-symbolic"
+-                ))
+-                .padding(12.0)
+-                .on_press(Message::None),
+-                */
+-                widget::tooltip(
+-                    widget::button::custom(widget::icon::from_name("input-keyboard-symbolic"))
+-                        .padding(12.0)
+-                        .on_press(Message::Common(common::Message::OnScreenKeyboard)),
+-                    widget::text(fl!("on-screen-keyboard")),
+-                    widget::tooltip::Position::Top,
+-                ),
 -                widget::tooltip(
 -                    input_button,
 -                    widget::text(fl!("keyboard-layout")),
 -                    widget::tooltip::Position::Top
 -                ),
-+                input_button,
-             ];
-             if cfg!(feature = "logind") && self.flags.logind_available {
-                 button_row = button_row.push(widget::tooltip(
-                     widget::button::custom(widget::icon::from_name("system-suspend-symbolic"))
-+                        .class(button_class())
-                         .padding(12.0)
-                         .on_press(Message::Suspend),
-                     widget::text(fl!("suspend")),
-                     widget::tooltip::Position::Top,
+-            ];
+-            if cfg!(feature = "logind") && self.flags.logind_available {
+-                button_row = button_row.push(widget::tooltip(
+-                    widget::button::custom(widget::icon::from_name("system-suspend-symbolic"))
+-                        .padding(12.0)
+-                        .on_press(Message::Suspend),
+-                    widget::text(fl!("suspend")),
+-                    widget::tooltip::Position::Top,
++            let mut buttons = Vec::with_capacity(3);
++            if self.flags.buttons.on_screen_keyboard {
++                buttons.push(icon_button(
++                    "input-keyboard-symbolic",
++                    fl!("on-screen-keyboard"),
++                    Message::Common(common::Message::OnScreenKeyboard),
++                ));
++            }
++            if self.flags.buttons.layout {
++                buttons.push(input_button.into());
++            }
++            if cfg!(feature = "logind") && self.flags.logind_available && self.flags.buttons.suspend
++            {
++                buttons.push(icon_button(
++                    "system-suspend-symbolic",
++                    fl!("suspend"),
++                    Message::Suspend,
                  ));
              }
 -            let button_row = button_row.padding([16.0, 0.0, 0.0, 0.0]).spacing(8.0);
@@ -282,25 +622,10 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
 -                button_row,
 -            ])
 -            .align_x(Alignment::Start)
-+            let button_row = button_row.padding(24.0).spacing(8.0);
-+
-+            (date_time_column, status_row, button_row)
++            buttons
          };
  
 -        let right_element = {
-+        // Blurred by `Common`. An empty slot is tracked too, so that no old rectangle stays blurred.
-+        // It is 1 px wide because iced does not draw, and so does not track, an empty rectangle.
-+        // The row is needed: the tracker hides the type of its direct content from the widget tree,
-+        // and swapping the empty slot for the text input would then panic.
-+        let tracked = |content| {
-+            let content = Element::from(iced::widget::row![content]);
-+            match &self.common.rectangle_tracker {
-+                Some(t) => Element::from(t.container((surface_id, false), content)),
-+                None => content,
-+            }
-+        };
-+        let empty_slot = || tracked(widget::space::vertical().width(1).height(40).into());
-+
 +        let login_element = {
              let mut column = widget::column::with_capacity(5)
                  .spacing(12.0)
@@ -311,63 +636,42 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
 -                true => 63.0,
 -                false => 10.0,
 -            };
--
--            // Add top spacing for better visual appearance
--            // Bottom of the password text input field should align with bottom of time widget
--            column = column.push(widget::space::vertical().height(Length::Fixed(space_height)));
 +                .align_x(Alignment::Center)
 +                .max_width(560.0);
  
+-            // Add top spacing for better visual appearance
+-            // Bottom of the password text input field should align with bottom of time widget
+-            column = column.push(widget::space::vertical().height(Length::Fixed(space_height)));
+-
 -            // Display user icon or empty transparent box
-+            // Display user icon or a placeholder
-             if let Some(icon_handle) = &self.flags.user_icon {
-                 column = column.push(
-                     widget::container(
-                         widget::image(icon_handle)
+-            if let Some(icon_handle) = &self.flags.user_icon {
+-                column = column.push(
+-                    widget::container(
+-                        widget::image(icon_handle)
 -                            .width(Length::Fixed(78.0))
 -                            .height(Length::Fixed(78.0))
-+                            .width(Length::Fixed(80.0))
-+                            .height(Length::Fixed(80.0))
-+                            // tiny-skia does not scale this radius. It is clamped to half the
-+                            // picture, so a very large one gives a circle at every scale.
-+                            .border_radius([1000.0; 4])
-                             .content_fit(iced::ContentFit::Fill),
-                     )
-                     .padding(0.0)
-                     .width(Length::Fill)
+-                            .content_fit(iced::ContentFit::Fill),
+-                    )
+-                    .padding(0.0)
+-                    .width(Length::Fill)
 -                    .height(Length::Fixed(78.0))
-+                    .height(Length::Fixed(80.0))
-                     .align_x(Alignment::Center),
-                 );
-             } else {
+-                    .align_x(Alignment::Center),
+-                );
+-            } else {
 -                // Empty transparent box for users without icons
-                 column = column.push(
+-                column = column.push(
 -                    widget::container(widget::space::horizontal().width(Length::Fixed(78.0)))
 -                        .padding(0.0)
 -                        .width(Length::Fill)
 -                        .height(Length::Fixed(78.0))
 -                        .align_x(Alignment::Center),
-+                    widget::container(
-+                        widget::container(widget::icon::from_svg_bytes(PERSON_SVG).icon().size(40))
-+                            .center(Length::Fixed(80.0))
-+                            .class(theme::Container::custom(|_| widget::container::Style {
-+                                background: Some(Color::from_rgba(1.0, 1.0, 1.0, 0.2).into()),
-+                                border: Border {
-+                                    radius: 40.0.into(),
-+                                    width: 1.0,
-+                                    color: Color::from_rgba(1.0, 1.0, 1.0, 0.4),
-+                                },
-+                                ..Default::default()
-+                            })),
-+                    )
-+                    .padding(0.0)
-+                    .width(Length::Fill)
-+                    .height(Length::Fixed(80.0))
-+                    .align_x(Alignment::Center),
-                 );
-             }
+-                );
+-            }
++            column = column.push(avatar(self.flags.user_icon.as_ref()));
  
-@@ -544,6 +647,10 @@ impl App {
+             column = column.push(
+                 widget::container(widget::text::title4(&self.flags.user_data.full_name))
+@@ -544,31 +835,15 @@ impl App {
                      .align_x(Alignment::Center),
              );
  
@@ -378,24 +682,42 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
              if let Some((prompt, secret, value_opt)) = &self.common.prompt_opt {
                  match value_opt {
                      Some(value) => {
-@@ -568,7 +675,10 @@ impl App {
-                             ),
-                             *secret,
-                         )
+-                        let text_input_id = self
+-                            .common
+-                            .surface_names
+-                            .get(&surface_id)
+-                            .and_then(|id| self.common.text_input_ids.get(id))
+-                            .cloned()
+-                            .unwrap_or_else(|| cosmic::widget::Id::new("text_input"));
+-
+-                        let mut text_input = widget::secure_input(
+-                            prompt.clone(),
+-                            value.as_str(),
+-                            Some(
+-                                common::Message::Prompt(
+-                                    prompt.clone(),
+-                                    !*secret,
+-                                    Some(value.clone()),
+-                                )
+-                                .into(),
+-                            ),
+-                            *secret,
+-                        )
 -                        .id(text_input_id);
-+                        .id(text_input_id)
-+                        .style(text_input_class())
-+                        .width(Length::Fixed(280.0))
-+                        .padding([4.0, 8.0]);
++                        let mut text_input =
++                            prompt_field(&self.common, surface_id, prompt, *secret, value);
  
                          // Don't allow input when authenticating
                          if !self.authenticating {
-@@ -584,85 +694,93 @@ impl App {
-                             text_input = text_input.password()
+@@ -580,90 +855,47 @@ impl App {
+                                 .on_submit(Message::Submit);
                          }
  
--                        column = column.push(text_input);
-+                        column = column.push(tracked(Element::from(text_input)));
+-                        if *secret {
+-                            text_input = text_input.password()
+-                        }
+-
+                         column = column.push(text_input);
  
                          if self.common.caps_lock && !self.authenticating {
 -                            column = column.push(widget::text(fl!("caps-lock")));
@@ -406,91 +728,64 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
                      }
                      None => {
 -                        column = column.push(widget::text(prompt));
-+                        column = column.push(
-+                            iced::widget::row![empty_slot(), widget::text(prompt).center()]
-+                                .align_y(Alignment::Center),
-+                        );
++                        column = column.push(field_slot(prompt));
                      }
                  }
 +            } else {
-+                column = column.push(empty_slot());
++                column = column.push(field_slot(""));
              }
  
              // Show either authenticating message or error message in the same location
              if self.authenticating {
 -                column = column.push(
-+                status_lines = status_lines.push(
-                     widget::container(
-                         widget::row::with_capacity(2)
-                             .spacing(8.0)
-                             .align_y(Alignment::Center)
+-                    widget::container(
+-                        widget::row::with_capacity(2)
+-                            .spacing(8.0)
+-                            .align_y(Alignment::Center)
 -                            .push(widget::indeterminate_circular().size(16.0))
-+                            .push(
-+                                widget::indeterminate_circular()
-+                                    .size(16.0)
-+                                    .bar_color(Color::WHITE),
-+                            )
-                             .push(widget::text(fl!("authenticating"))),
-                     )
-                     .width(Length::Fill)
-                     .align_x(Alignment::Center),
-                 );
+-                            .push(widget::text(fl!("authenticating"))),
+-                    )
+-                    .width(Length::Fill)
+-                    .align_x(Alignment::Center),
+-                );
++                status_lines = status_lines.push(authenticating());
              } else if let Some(error) = &self.common.error_opt {
 -                column = column.push(
-+                status_lines = status_lines.push(
-                     widget::text(error)
+-                    widget::text(error)
 -                        .class(theme::Text::Color(iced::Color::from_rgb(1.0, 0.0, 0.0))),
-+                        .class(theme::Text::Color(Color::from_rgb8(255, 196, 189)))
-+                        .center(),
-                 );
+-                );
 -                if !self.common.caps_lock {
 -                    column = column.push(widget::text(""));
 -                }
 -            } else {
 -                column = column.push(widget::text(""));
++                status_lines = status_lines.push(error_text(error));
              }
  
+-            widget::container(column)
+-                .align_x(Alignment::Center)
+-                .width(Length::Fill)
 +            // Room for two lines, more if the text needs it
 +            column = column.push(iced::widget::row![
 +                widget::space::vertical().height(Length::Fixed(42.0)),
 +                status_lines,
 +            ]);
 +
-             widget::container(column)
-                 .align_x(Alignment::Center)
-+                .align_y(Alignment::End)
-+                .padding([0.0, 0.0, 44.0, 0.0])
-                 .width(Length::Fill)
-+                .height(Length::Fill)
++            column
          };
 -        let menu = widget::layer_container(
 -            iced::widget::row![left_element, right_element].align_y(Alignment::Start),
 +
-+        // Fixed white, because the wallpaper is behind it and not a theme colour.
-+        // Tooltips and the layout menu are overlays and do not inherit it.
-+        widget::container(
-+            iced::widget::stack![
-+                // Below the clock, because the two shades overlap on short screens
-+                widget::container(
-+                    widget::container(widget::space::horizontal())
-+                        .height(Length::Fixed(480.0))
-+                        .class(shade(BOTTOM_SHADE)),
-+                )
-+                .align_bottom(Length::Fill),
-+                widget::container(date_time_column)
-+                    .align_x(Alignment::Center)
-+                    .padding([72.0, 0.0, 0.0, 0.0])
-+                    .width(Length::Fill)
-+                    .height(Length::Fixed(460.0))
-+                    .class(shade(TOP_SHADE)),
-+                login_element,
-+                widget::container(status_row).align_right(Length::Fill),
-+                widget::container(button_row)
-+                    .align_right(Length::Fill)
-+                    .align_bottom(Length::Fill),
-+            ]
-+            .width(Length::Fill)
-+            .height(Length::Fill),
++        let military_time = self.flags.user_data.time_applet_config.military_time;
++        screen(
++            &self.common,
++            surface_id,
++            clock(&self.common.time, military_time),
++            status_row(&self.common),
++            login_element,
++            44.0,
++            Vec::new(),
++            right_buttons,
          )
 -        .layer(cosmic::cosmic_theme::Layer::Background)
 -        .padding(16)
@@ -525,15 +820,11 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
 -        .height(Length::Fill)
 -        .align_x(Alignment::Center)
 -        .class(cosmic::theme::Container::Transparent)
-+        .class(theme::Container::custom(|_| widget::container::Style {
-+            icon_color: Some(Color::WHITE),
-+            text_color: Some(Color::WHITE),
-+            ..Default::default()
-+        }))
-         .into()
+-        .into()
      }
  }
-@@ -811,17 +929,8 @@ impl cosmic::Application for App {
+ 
+@@ -811,17 +1043,8 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -553,7 +844,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
                          self.common.window_size.insert(
                              surface_id,
                              Size::new(unwrapped_size.0 as f32, unwrapped_size.1 as f32),
-@@ -892,19 +1001,22 @@ impl cosmic::Application for App {
+@@ -892,19 +1115,22 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -584,3 +875,353 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c
                      }
                  }
              }
+diff --git a/src/settings.rs b/src/settings.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..7c85d2935249f5737c7e112641204efec6c88769
+--- /dev/null
++++ b/src/settings.rs
+@@ -0,0 +1,344 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! Which buttons the lock screen and the login screen show.
++//!
++//! The file has one `key = value` per line. `#` starts a comment. It is read once, at start.
++//! Nothing in it, or wrong with it, is an error: what cannot be used is ignored.
++
++use std::fs::{self, File, Metadata, OpenOptions};
++use std::io::{self, Read};
++use std::os::unix::fs::OpenOptionsExt;
++use std::path::{Path, PathBuf};
++
++const PATH: &str = "/etc/cosmic-lockscreen.conf";
++/// Names another file, for previews.
++const PATH_VAR: &str = "COSMIC_LOCKSCREEN_CONF";
++const MAX_BYTES: u64 = 16 * 1024;
++
++/// `O_NONBLOCK`, which the standard library does not have. It is not the same number everywhere.
++/// Without it, only the check before opening keeps a FIFO from blocking.
++const O_NONBLOCK: i32 = if cfg!(all(
++    target_os = "linux",
++    any(target_arch = "x86_64", target_arch = "aarch64")
++)) {
++    0o4000
++} else {
++    0
++};
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum UsersButton {
++    /// Hidden only when the list has exactly one user. With an empty list it is the only way in.
++    Auto,
++    On,
++    Off,
++}
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub struct Buttons {
++    pub users: UsersButton,
++    pub session: bool,
++    pub accessibility: bool,
++    pub on_screen_keyboard: bool,
++    pub layout: bool,
++    pub suspend: bool,
++    pub restart: bool,
++    pub shutdown: bool,
++}
++
++impl Default for Buttons {
++    fn default() -> Self {
++        Self {
++            users: UsersButton::Auto,
++            session: true,
++            accessibility: false,
++            on_screen_keyboard: false,
++            layout: false,
++            suspend: true,
++            restart: true,
++            shutdown: true,
++        }
++    }
++}
++
++impl Buttons {
++    pub fn load() -> Self {
++        let path = std::env::var_os(PATH_VAR).map_or_else(|| PathBuf::from(PATH), PathBuf::from);
++        Self::load_from(&path)
++    }
++
++    fn load_from(path: &Path) -> Self {
++        match read(path) {
++            Ok(text) => Self::parse(&text),
++            Err(err) if err.kind() == io::ErrorKind::NotFound => Self::default(),
++            Err(err) => {
++                tracing::warn!("{path:?} is not used, the defaults apply: {err}");
++                Self::default()
++            }
++        }
++    }
++
++    fn parse(text: &str) -> Self {
++        let mut buttons = Self::default();
++        for (i, line) in text.lines().enumerate() {
++            let line = line.split('#').next().unwrap_or_default().trim();
++            if !line.is_empty() && buttons.set(line).is_none() {
++                tracing::warn!("settings line {} is ignored: {line:?}", i + 1);
++            }
++        }
++        buttons
++    }
++
++    /// `None` when the line cannot be used. Then nothing changes.
++    fn set(&mut self, line: &str) -> Option<()> {
++        let (key, value) = line.split_once('=')?;
++        let (key, value) = (key.trim(), value.trim());
++        if key == "users" {
++            self.users = match value {
++                "auto" => UsersButton::Auto,
++                "on" => UsersButton::On,
++                "off" => UsersButton::Off,
++                _ => return None,
++            };
++            return Some(());
++        }
++        let button = match key {
++            "session" => &mut self.session,
++            "accessibility" => &mut self.accessibility,
++            "on-screen-keyboard" => &mut self.on_screen_keyboard,
++            "layout" => &mut self.layout,
++            "suspend" => &mut self.suspend,
++            "restart" => &mut self.restart,
++            "shutdown" => &mut self.shutdown,
++            _ => return None,
++        };
++        *button = match value {
++            "on" => true,
++            "off" => false,
++            _ => return None,
++        };
++        Some(())
++    }
++}
++
++fn read(path: &Path) -> io::Result<String> {
++    // Before opening: opening a FIFO can block, and opening a device can do things.
++    check(&fs::metadata(path)?)?;
++    let file = OpenOptions::new()
++        .read(true)
++        .custom_flags(O_NONBLOCK)
++        .open(path)?;
++    read_open(file)
++}
++
++/// Checks again, because the path may name another file by now.
++fn read_open(file: File) -> io::Result<String> {
++    check(&file.metadata()?)?;
++    let mut bytes = Vec::new();
++    file.take(MAX_BYTES + 1).read_to_end(&mut bytes)?;
++    if bytes.len() as u64 > MAX_BYTES {
++        return Err(io::Error::other("it is too large"));
++    }
++    String::from_utf8(bytes).map_err(|_| io::Error::other("it is not UTF-8"))
++}
++
++fn check(metadata: &Metadata) -> io::Result<()> {
++    if metadata.is_file() {
++        Ok(())
++    } else {
++        Err(io::Error::other("it is not a regular file"))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::os::unix::net::UnixListener;
++    use std::process::Command;
++    use std::sync::mpsc;
++    use std::thread;
++    use std::time::Duration;
++
++    /// A new directory, removed at the end of the test.
++    struct Dir(PathBuf);
++
++    impl Dir {
++        fn new(name: &str) -> Self {
++            let dir = std::env::temp_dir().join(format!("settings-{}-{name}", std::process::id()));
++            fs::create_dir(&dir).unwrap();
++            Self(dir)
++        }
++
++        fn file(&self, bytes: impl AsRef<[u8]>) -> PathBuf {
++            let path = self.0.join("conf");
++            fs::write(&path, bytes).unwrap();
++            path
++        }
++    }
++
++    impl Drop for Dir {
++        fn drop(&mut self) {
++            _ = fs::remove_dir_all(&self.0);
++        }
++    }
++
++    /// Fails instead of waiting for ever.
++    fn load(path: &Path) -> Buttons {
++        let (tx, rx) = mpsc::channel();
++        let path = path.to_owned();
++        thread::spawn(move || tx.send(Buttons::load_from(&path)));
++        rx.recv_timeout(Duration::from_secs(5)).expect("blocked")
++    }
++
++    fn mkfifo(path: &Path) {
++        assert!(Command::new("mkfifo").arg(path).status().unwrap().success());
++    }
++
++    #[test]
++    fn empty_text_gives_the_defaults() {
++        let buttons = Buttons::parse("");
++        assert_eq!(buttons, Buttons::default());
++        assert_eq!(buttons.users, UsersButton::Auto);
++        assert!(buttons.session && buttons.suspend && buttons.restart && buttons.shutdown);
++        assert!(!buttons.accessibility && !buttons.on_screen_keyboard && !buttons.layout);
++    }
++
++    #[test]
++    fn every_key_is_read() {
++        let buttons = Buttons::parse(
++            "users = off\nsession = off\naccessibility = on\non-screen-keyboard = on\n\
++             layout = on\nsuspend = off\nrestart = off\nshutdown = off\n",
++        );
++        assert_eq!(
++            buttons,
++            Buttons {
++                users: UsersButton::Off,
++                session: false,
++                accessibility: true,
++                on_screen_keyboard: true,
++                layout: true,
++                suspend: false,
++                restart: false,
++                shutdown: false,
++            }
++        );
++    }
++
++    #[test]
++    fn each_key_changes_only_its_button() {
++        let mut seen = vec![Buttons::default()];
++        for line in [
++            "users=on",
++            "session=off",
++            "accessibility=on",
++            "on-screen-keyboard=on",
++            "layout=on",
++            "suspend=off",
++            "restart=off",
++            "shutdown=off",
++        ] {
++            let buttons = Buttons::parse(line);
++            assert!(!seen.contains(&buttons), "{line}");
++            seen.push(buttons);
++        }
++    }
++
++    #[test]
++    fn comments_blank_lines_and_spaces() {
++        let buttons = Buttons::parse(
++            "# text\r\n\r\n\t layout=on\t\r\n  # session = off\nrestart = off # why",
++        );
++        assert_eq!(
++            buttons,
++            Buttons {
++                layout: true,
++                restart: false,
++                ..Default::default()
++            }
++        );
++    }
++
++    #[test]
++    fn bad_lines_are_ignored_and_the_others_count() {
++        let buttons = Buttons::parse(
++            "sesion = off\nsession = no\nsession\n= off\nsession =\nsession = off = on\n\
++             Session = off\nsession = OFF\nsession = auto\nusers = yes\n[buttons]\n\0\nlayout = on",
++        );
++        assert_eq!(
++            buttons,
++            Buttons {
++                layout: true,
++                ..Default::default()
++            }
++        );
++    }
++
++    #[test]
++    fn the_last_good_value_wins() {
++        assert!(Buttons::parse("layout = off\nlayout = on\nlayout = maybe").layout);
++    }
++
++    #[test]
++    fn a_regular_file_and_a_link_to_it_are_read() {
++        let dir = Dir::new("regular");
++        let file = dir.file("layout = on");
++        assert!(load(&file).layout);
++        let link = dir.0.join("link");
++        std::os::unix::fs::symlink(&file, &link).unwrap();
++        assert!(load(&link).layout);
++    }
++
++    #[test]
++    fn the_size_limit() {
++        let dir = Dir::new("size");
++        let mut text = "layout = on\n".to_string();
++        text.push_str(&"#".repeat(MAX_BYTES as usize - text.len()));
++        assert!(load(&dir.file(&text)).layout);
++        text.push('#');
++        assert!(!load(&dir.file(&text)).layout);
++    }
++
++    #[test]
++    fn files_that_cannot_be_used_give_the_defaults() {
++        let dir = Dir::new("unusable");
++        let fifo = dir.0.join("fifo");
++        mkfifo(&fifo);
++        let socket = dir.0.join("socket");
++        let _listener = UnixListener::bind(&socket).unwrap();
++        let broken_link = dir.0.join("link");
++        std::os::unix::fs::symlink(dir.0.join("none"), &broken_link).unwrap();
++        for path in [
++            &dir.file(b"layout = on\n\xff\xfe"),
++            &dir.0,
++            &fifo,
++            &socket,
++            &broken_link,
++            &dir.0.join("missing"),
++            Path::new("/dev/zero"),
++            Path::new(""),
++        ] {
++            assert_eq!(load(path), Buttons::default(), "{path:?}");
++        }
++    }
++
++    /// The path was a regular file when it was checked and is a FIFO when it is opened.
++    #[test]
++    fn an_opened_fifo_does_not_block_and_is_not_read() {
++        if O_NONBLOCK == 0 {
++            return;
++        }
++        let dir = Dir::new("late");
++        let fifo = dir.0.join("fifo");
++        mkfifo(&fifo);
++        let (tx, rx) = mpsc::channel();
++        thread::spawn(move || {
++            let file = OpenOptions::new()
++                .read(true)
++                .custom_flags(O_NONBLOCK)
++                .open(&fifo)
++                .unwrap();
++            tx.send(read_open(file).is_err())
++        });
++        assert!(rx.recv_timeout(Duration::from_secs(5)).expect("blocked"));
++    }
++}
