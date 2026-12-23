@@ -13,7 +13,7 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_017ww5wsjsddwCDjVgpLdDUH
 
 diff --git a/src/locker.rs b/src/locker.rs
-index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e01843f26 100644
+index 372653c3f5cd0e499d63a82185ad915ec64274c5..78482ebcffa191f9bd471976116c9a856d757bf3 100644
 --- a/src/locker.rs
 +++ b/src/locker.rs
 @@ -4,7 +4,7 @@
@@ -186,22 +186,55 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
                      .align_y(Alignment::Center),
                  );
              }
-@@ -437,12 +523,13 @@ impl App {
-                         .height(16)
-                         .center(),
+@@ -424,25 +510,31 @@ impl App {
+             };
+ 
+             let mut input_button = widget::popover(
+-                widget::container(
+-                    widget::button::custom(
+-                        widget::text(
+-                            self.common
+-                                .active_layouts
+-                                .get(self.common.current_keyboard_layout)
+-                                .map(|x| x.name())
+-                                .unwrap_or_default(),
++                // Inside the popover, so that the open menu replaces the tooltip.
++                widget::tooltip(
++                    widget::container(
++                        widget::button::custom(
++                            widget::text(
++                                self.common
++                                    .active_layouts
++                                    .get(self.common.current_keyboard_layout)
++                                    .map(|x| x.name())
++                                    .unwrap_or_default(),
++                            )
++                            .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
++                            .height(16)
++                            .center(),
+                         )
+-                        .ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)))
+-                        .height(16)
+-                        .center(),
++                        .class(button_class())
++                        .padding(12.0)
++                        .on_press(Message::DropdownToggle(Dropdown::Keyboard)),
                      )
-+                    .class(button_class())
-                     .padding(12.0)
-                     .on_press(Message::DropdownToggle(Dropdown::Keyboard)),
-                 )
-                 .max_width(80),
+-                    .padding(12.0)
+-                    .on_press(Message::DropdownToggle(Dropdown::Keyboard)),
+-                )
+-                .max_width(80),
++                    .max_width(80),
++                    widget::text(fl!("keyboard-layout")),
++                    widget::tooltip::Position::Top,
++                ),
              )
 -            .position(widget::popover::Position::Bottom);
 +            .position(widget::popover::Position::Top);
              if matches!(self.dropdown_opt, Some(Dropdown::Keyboard)) {
                  let mut items = Vec::with_capacity(self.common.active_layouts.len());
                  for (i, layout) in self.common.active_layouts.iter().enumerate() {
-@@ -452,7 +539,9 @@ impl App {
+@@ -452,7 +544,9 @@ impl App {
                          Message::KeyboardLayout(i),
                      ));
                  }
@@ -212,7 +245,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
              }
  
              //TODO: implement these buttons
-@@ -466,75 +555,91 @@ impl App {
+@@ -466,75 +560,82 @@ impl App {
                  */
                  widget::tooltip(
                      widget::button::custom(widget::icon::from_name("input-keyboard-symbolic"))
@@ -227,17 +260,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
 -                    widget::text(fl!("keyboard-layout")),
 -                    widget::tooltip::Position::Top
 -                ),
-+                // The tooltip would cover the open menu.
-+                if self.dropdown_opt.is_some() {
-+                    Element::from(input_button)
-+                } else {
-+                    widget::tooltip(
-+                        input_button,
-+                        widget::text(fl!("keyboard-layout")),
-+                        widget::tooltip::Position::Top,
-+                    )
-+                    .into()
-+                },
++                input_button,
              ];
              if cfg!(feature = "logind") && self.flags.logind_available {
                  button_row = button_row.push(widget::tooltip(
@@ -266,6 +289,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
  
 -        let right_element = {
 +        // Blurred by `Common`. An empty slot is tracked too, so that no old rectangle stays blurred.
++        // It is 1 px wide because iced does not draw, and so does not track, an empty rectangle.
 +        // The row is needed: the tracker hides the type of its direct content from the widget tree,
 +        // and swapping the empty slot for the text input would then panic.
 +        let tracked = |content| {
@@ -275,7 +299,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
 +                None => content,
 +            }
 +        };
-+        let empty_slot = || tracked(widget::space::vertical().height(Length::Fixed(40.0)).into());
++        let empty_slot = || tracked(widget::space::vertical().width(1).height(40).into());
 +
 +        let login_element = {
              let mut column = widget::column::with_capacity(5)
@@ -341,7 +365,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
                  );
              }
  
-@@ -544,6 +649,10 @@ impl App {
+@@ -544,6 +645,10 @@ impl App {
                      .align_x(Alignment::Center),
              );
  
@@ -352,7 +376,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
              if let Some((prompt, secret, value_opt)) = &self.common.prompt_opt {
                  match value_opt {
                      Some(value) => {
-@@ -568,7 +677,10 @@ impl App {
+@@ -568,7 +673,10 @@ impl App {
                              ),
                              *secret,
                          )
@@ -364,7 +388,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
  
                          // Don't allow input when authenticating
                          if !self.authenticating {
-@@ -584,85 +696,93 @@ impl App {
+@@ -584,85 +692,93 @@ impl App {
                              text_input = text_input.password()
                          }
  
@@ -507,7 +531,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
          .into()
      }
  }
-@@ -811,17 +931,8 @@ impl cosmic::Application for App {
+@@ -811,17 +927,8 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -527,7 +551,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
                          self.common.window_size.insert(
                              surface_id,
                              Size::new(unwrapped_size.0 as f32, unwrapped_size.1 as f32),
-@@ -892,14 +1003,8 @@ impl cosmic::Application for App {
+@@ -892,19 +999,22 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -544,3 +568,17 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..a1e34e5cfe62660834469ac63c8bab7e
                          self.common
                              .subsurface_rects
                              .insert(output.clone(), Rectangle::new(loc, sub_size));
+ 
+                         tracing::info!("output {}: info update", output.id());
++
++                        // Old ids stay in the map. iced ignores those that have no surface.
++                        return Task::batch(
++                            self.common
++                                .subsurface_outputs
++                                .iter()
++                                .filter(|(_, o)| **o == output)
++                                .map(|(id, _)| iced::window::resize(*id, sub_size)),
++                        );
+                     }
+                 }
+             }
