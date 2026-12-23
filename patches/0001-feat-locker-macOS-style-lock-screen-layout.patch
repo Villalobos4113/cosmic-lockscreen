@@ -13,7 +13,7 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_017ww5wsjsddwCDjVgpLdDUH
 
 diff --git a/src/locker.rs b/src/locker.rs
-index 372653c3f5cd0e499d63a82185ad915ec64274c5..78482ebcffa191f9bd471976116c9a856d757bf3 100644
+index 372653c3f5cd0e499d63a82185ad915ec64274c5..cacc890b4e386b2b6b0085af1a1c3f0c52c536d9 100644
 --- a/src/locker.rs
 +++ b/src/locker.rs
 @@ -4,7 +4,7 @@
@@ -245,7 +245,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..78482ebcffa191f9bd471976116c9a85
              }
  
              //TODO: implement these buttons
-@@ -466,75 +560,82 @@ impl App {
+@@ -466,75 +560,84 @@ impl App {
                  */
                  widget::tooltip(
                      widget::button::custom(widget::icon::from_name("input-keyboard-symbolic"))
@@ -328,7 +328,9 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..78482ebcffa191f9bd471976116c9a85
 -                            .height(Length::Fixed(78.0))
 +                            .width(Length::Fixed(80.0))
 +                            .height(Length::Fixed(80.0))
-+                            .border_radius([40.0; 4])
++                            // tiny-skia does not scale this radius. It is clamped to half the
++                            // picture, so a very large one gives a circle at every scale.
++                            .border_radius([1000.0; 4])
                              .content_fit(iced::ContentFit::Fill),
                      )
                      .padding(0.0)
@@ -365,7 +367,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..78482ebcffa191f9bd471976116c9a85
                  );
              }
  
-@@ -544,6 +645,10 @@ impl App {
+@@ -544,6 +647,10 @@ impl App {
                      .align_x(Alignment::Center),
              );
  
@@ -376,7 +378,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..78482ebcffa191f9bd471976116c9a85
              if let Some((prompt, secret, value_opt)) = &self.common.prompt_opt {
                  match value_opt {
                      Some(value) => {
-@@ -568,7 +673,10 @@ impl App {
+@@ -568,7 +675,10 @@ impl App {
                              ),
                              *secret,
                          )
@@ -388,7 +390,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..78482ebcffa191f9bd471976116c9a85
  
                          // Don't allow input when authenticating
                          if !self.authenticating {
-@@ -584,85 +692,93 @@ impl App {
+@@ -584,85 +694,93 @@ impl App {
                              text_input = text_input.password()
                          }
  
@@ -531,7 +533,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..78482ebcffa191f9bd471976116c9a85
          .into()
      }
  }
-@@ -811,17 +927,8 @@ impl cosmic::Application for App {
+@@ -811,17 +929,8 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -551,7 +553,7 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..78482ebcffa191f9bd471976116c9a85
                          self.common.window_size.insert(
                              surface_id,
                              Size::new(unwrapped_size.0 as f32, unwrapped_size.1 as f32),
-@@ -892,19 +999,22 @@ impl cosmic::Application for App {
+@@ -892,19 +1001,22 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
