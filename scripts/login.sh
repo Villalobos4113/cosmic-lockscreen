@@ -172,8 +172,13 @@ cleanup() {
     trap '' INT TERM HUP
     [[ -z $made_new ]] || rm -rf "$new"
     [[ -n $undo_dir ]] || return 0
-    { remove_drop_in "$undo_dir" && systemctl daemon-reload; } || true
-    [[ $undo_dir != "$etc_dir" ]] || echo "The new login screen was not made permanent." >&2
+    remove_drop_in "$undo_dir" || true
+    if systemctl daemon-reload && ! there "$undo_dir/$name"; then
+        [[ $undo_dir != "$etc_dir" ]] || echo "The new login screen was not made permanent." >&2
+    elif [[ $undo_dir == "$etc_dir" ]]; then
+        echo "THE NEW LOGIN SCREEN MAY BE PERMANENT: going back to the trial failed." \
+            "Run the undo (this closes all open desktop sessions): sudo $dest/undo" >&2
+    fi
 }
 
 try() {
