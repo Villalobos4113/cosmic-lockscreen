@@ -264,7 +264,7 @@ sudo /opt/cosmic-login/undo
 
 It removes everything that `try` and `keep` installed, and starts the stock login screen. It does not remove `/etc/cosmic-lockscreen.conf`, which the stock screens do not read.
 
-If that file is missing or fails, this needs none of our files:
+If the undo command is missing or fails, use this. It needs none of our files:
 
 ```sh
 sudo systemctl revert cosmic-greeter
