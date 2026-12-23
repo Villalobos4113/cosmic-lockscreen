@@ -37,3 +37,7 @@ jobs:
         run: just setup
       - name: Build
         run: just build
+      - name: Run the unit tests
+        run: just test
+      - name: Build the login screen preview
+        run: just build-preview
