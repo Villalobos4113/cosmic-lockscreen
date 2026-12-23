@@ -3,13 +3,6 @@
 # Runs the patched login screen. If it cannot run or fails, runs the stock one.
 # Installed as /opt/cosmic-login/bin/cosmic-greeter by scripts/login.sh.
 dir=/opt/cosmic-login
-# One line for each start of the patched binary that has not ended well. A good end removes the file.
-# One line can come from outside, from a restart of the service for example. With two, something
-# fails (the compositor, for example): stock until the next reboot or install.
-mark=/run/cosmic-greeter/cosmic-login.started
-# A login through the patched binary worked since "try". "keep" needs it, and also that $mark is
-# not there, so a bad end after the login needs no change here.
-worked=/run/cosmic-greeter/cosmic-login.worked
 
 # stock <reason> [arguments]
 stock() {
@@ -23,9 +16,18 @@ for f in id built-for; do
     { [ -f "$dir/$f" ] && [ ! -L "$dir/$f" ] && [ -s "$dir/$f" ]; } ||
         stock "$dir/$f is missing, empty or not a plain file" "$@"
 done
-# Every "try" has its own id. First, because "try" can replace the files at any time.
+# Every "try" has its own id, and the marks have it in their names. So a login screen that still runs
+# after a new "try" says nothing about the new files.
 id=$(cat "$dir/id")
 [ -n "$id" ] || stock "cannot read $dir/id" "$@"
+# One line for each start of the patched binary that has not ended well. A good end removes the file.
+# One line can come from outside, from a restart of the service for example. With two, something
+# fails (the compositor, for example): stock until the next reboot or install.
+mark=/run/cosmic-greeter/cosmic-login.$id.started
+# A login through the patched binary worked since "try". "keep" needs it, and also that $mark is
+# not there, so a bad end after the login needs no change here.
+worked=/run/cosmic-greeter/cosmic-login.$id.worked
+
 # The service has checked this too (see check), but the package can change while it runs.
 built=$(cat "$dir/built-for")
 installed=$(/usr/bin/dpkg-query -W -f '${db:Status-Status} ${Version}' cosmic-greeter) || installed=
@@ -43,12 +45,9 @@ echo start >>"$mark" || stock "cannot write $mark" "$@"
 /usr/bin/setpriv --pdeathsig TERM "$dir/cosmic-greeter-macos" "$@"
 status=$?
 if [ "$status" = 0 ]; then
-    # It ends with 0 only after greetd has accepted a login. With another id, "try" has replaced the
-    # files since this start, and this login says nothing about the new ones.
-    if [ "$(cat "$dir/id")" = "$id" ]; then
-        touch "$worked"
-        rm -f "$mark"
-    fi
+    # It ends with 0 only after greetd has accepted a login.
+    touch "$worked"
+    rm -f "$mark"
     exit 0
 fi
 

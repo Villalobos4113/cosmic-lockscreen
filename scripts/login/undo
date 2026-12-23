@@ -48,7 +48,7 @@ main() {
         [ -L "$d" ] || remove "$d/bin" cosmic-greeter
         remove "$d" cosmic-greeter-macos greetd.toml built-for id sums check undo
     done
-    rm -rf /run/cosmic-greeter/cosmic-login.started /run/cosmic-greeter/cosmic-login.worked || status=1
+    rm -rf /run/cosmic-greeter/cosmic-login.* || status=1
     if [ "$status" = 0 ]; then
         echo "Removed."
     else

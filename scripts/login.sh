@@ -23,9 +23,8 @@ etc_dir=/etc/systemd/system/$unit.d
 run_dir=/run/systemd/system/$unit.d
 name=cosmic-login.conf
 display_manager=/etc/systemd/system/display-manager.service
-# See scripts/login/cosmic-greeter.
-mark=/run/cosmic-greeter/cosmic-login.started
-worked=/run/cosmic-greeter/cosmic-login.worked
+# See scripts/login/cosmic-greeter. The id of the install and .started or .worked follow.
+marks=/run/cosmic-greeter/cosmic-login
 stock_exec="ExecStart=greetd --config $config"
 stock_command='command = "cosmic-greeter-start"'
 # shellcheck disable=SC2016 # $PATH is for the shell that greetd starts
@@ -195,8 +194,8 @@ try() {
     [[ -z $(systemctl show -p DropInPaths --value "$unit") ]] || die "systemd still uses the old drop-in"
     # The files must be on the disk before a drop-in that needs them, and the old drop-in gone.
     sync
-    # What the old files did is no proof for the new ones, and no reason against them.
-    rm -rf "$mark" "$worked"
+    # They are about old installs. An old login screen that still runs can only make marks with its own id.
+    rm -rf "$marks".*
     rm -rf "$dest"
     mv -T "$new" "$dest"
 
@@ -221,26 +220,33 @@ MSG
 
 has_drop_in() { [[ -f $1/$name && $(<"$1/$name") == "$drop_in" ]]; }
 
+# Stops unless someone has logged in through this install, and no start after that ended badly.
+check_marks() {
+    ! there "$mark.started" ||
+        die "the new login screen is on the screen now, or its last start did not end with a login." \
+            "Log in through it, then run: keep. If the stock one shows instead, run again: try"
+    [[ -f $mark.worked && ! -L $mark.worked ]] ||
+        die "nobody has logged in through the new login screen since the trial was installed." \
+            "Start it (this closes all open desktop sessions): sudo systemctl restart cosmic-greeter" \
+            "Log in through it, then run: keep"
+}
+
 keep() {
+    local mark
     if has_drop_in "$etc_dir" && ! there "$run_dir/$name"; then
         check_files "$dest"
         loaded "$etc_dir/$name" || die "systemd has not loaded $etc_dir/$name. Run again: sudo scripts/login.sh try"
-        [[ ! -e $mark || (-f $mark && $(wc -l <"$mark") -lt 2) ]] ||
+        mark=$marks.$(<"$dest/id").started
+        ! there "$mark" || [[ -f $mark && ! -L $mark && $(wc -l <"$mark") -lt 2 ]] ||
             die "the new login screen is permanent, but its last two starts did not end with a login." \
                 "The stock one shows until a reboot. This tells more: sudo journalctl -b -t cosmic-login"
         echo "The new login screen is already permanent."
         return
     fi
     has_drop_in "$run_dir" || die "there is no trial from this boot. Run first: sudo scripts/login.sh try"
-    [[ -d $dest ]] || die "$dest is missing"
-    [[ ! -e $mark ]] ||
-        die "the new login screen is on the screen now, or its last start did not end with a login." \
-            "Log in through it, then run: keep. If the stock one shows instead, run again: try"
-    [[ -e $worked ]] ||
-        die "nobody has logged in through the new login screen since the trial was installed." \
-            "Start it (this closes all open desktop sessions): sudo systemctl restart cosmic-greeter" \
-            "Log in through it, then run: keep"
     check_files "$dest"
+    mark=$marks.$(<"$dest/id")
+    check_marks
     # With a drop-in in /etc too, an earlier "keep" was interrupted.
     loaded "$run_dir/$name" || loaded "$etc_dir/$name" || die "systemd has not loaded the trial. Run again: sudo scripts/login.sh try"
 
@@ -251,8 +257,9 @@ keep() {
     sync
     systemctl daemon-reload
     loaded "$etc_dir/$name" || die "systemd did not load $etc_dir/$name"
-    # "undo" does not wait for ever, so the files may be gone.
+    # "undo" does not wait for ever, so the files may be gone. And the login screen may have started again.
     check_files "$dest"
+    check_marks
     undo_dir=
     remove_drop_in "$run_dir"
     cat <<MSG
