@@ -190,7 +190,7 @@ body.locked { overflow: hidden; }
 <body>
 <main>
   <h1>Cosmic Lockscreen: login screen mockup</h1>
-  <p class="soft">A proposal, not approved yet. It gives the COSMIC login screen the look of the <a href="mockup.html">approved lock screen</a>. It is drawn at real logical pixels and scaled to fit. The buttons in the mock screen work. The users, wallpapers and avatars are invented.</p>
+  <p class="soft">A proposal, not approved yet. It gives the COSMIC login screen the look of the approved lock screen (<code>docs/mockup.html</code>). It is drawn at real logical pixels and scaled to fit. The buttons in the mock screen work. The users, wallpapers and avatars are invented.</p>
 
   <div id="work">
     <div id="stagewrap">
@@ -202,7 +202,7 @@ body.locked { overflow: hidden; }
   </div>
 
   <h2>What is new</h2>
-  <p class="soft">Only what differs from the lock screen, in logical pixels. The drawing reads these same values. Everything else, light text on light wallpapers included, is as in the <a href="mockup.html">lock screen mockup</a>. Theme colours are those of the default dark theme and follow the user's theme.</p>
+  <p class="soft">Only what differs from the lock screen, in logical pixels. The drawing reads these same values. Everything else, light text on light wallpapers included, is as in the lock screen mockup (<code>docs/mockup.html</code>). Theme colours are those of the default dark theme and follow the user's theme.</p>
   <table id="tokens">
     <thead><tr><th>Value</th><th>Setting</th><th>libcosmic hook</th></tr></thead>
     <tbody></tbody>
@@ -216,7 +216,7 @@ body.locked { overflow: hidden; }
     <li><b>Menu positions.</b> <code>popover::Position::Top</code> centres the popup on its button and keeps it inside the surface. Transparent padding inside the popup moves the visible menu; the table has the values.</li>
     <li><b>What still covers something.</b> On 1280 x 720 a dialog covers part of the avatar. On 1080 x 1920 the tooltip of the on-screen keyboard button covers the end of a long status line. With all buttons in one row, the user menu can cover the end of the field on 1080 x 1920, and the user and accessibility menus the end of a long name on 1080 x 1920 or 1280 x 720. Their tooltips can also cover the field or a status line there. With the buttons left and right, no menu covers anything.</li>
     <li><b>Tooltips.</b> Put each tooltip inside its popover, as the lock screen patch does for the layout button, so that an open menu replaces it.</li>
-    <li><b>Accessibility menu.</b> Here every choice closes the menu. Upstream keeps this one open after a choice. The patch must not change that.</li>
+    <li><b>Accessibility menu.</b> This menu stays open after a choice, as upstream.</li>
     <li><b>Menus and dialogs.</b> As upstream, an open menu is hidden while a dialog is open and is back after Cancel.</li>
     <li><b>Dialogs.</b> They stay stock and are centred on the surface. Nothing dims the screen behind them. libcosmic also draws a soft shadow, which is left out here. The line break in the text comes from upstream's translation file.</li>
     <li><b>Enter user name.</b> The plain <code>text_input</code> needs the lock screen's field style and the blur rectangle. As upstream, Caps Lock and PAM messages are not shown there. For a name that is not in the list, upstream shows no avatar and no name afterwards either.</li>
@@ -330,7 +330,7 @@ body.locked { overflow: hidden; }
 <script>
 'use strict';
 /* One source for the drawing and the table. A number is px; [r,g,b,a] is a colour; {stops} is a gradient from top to bottom.
-   [key, value] is the same as on the lock screen, see mockup.html. [key, value, label, hook] is new and is in the table. */
+   [key, value] is the same as on the lock screen, see mockup.html, or part of a stock widget. [key, value, label, hook] is new and is in the table. */
 const W = [255, 255, 255, 1];
 const TOKENS = [
   ['text', W],
@@ -395,32 +395,32 @@ const TOKENS = [
   ['layout-side', 160, 'Layout menu: padding on its left', 'moves it to 24 px from the right edge, as on the lock screen'],
   ['row-side', 224, 'All in one row: padding on the left', 'the first three menus then start at the left edge of their button'],
   ['users-h', 216, '6 or more users: scroll area', 'DEFAULT_MENU_ITEM_HEIGHT * 6, as upstream'],
-  ['bar-w', 8, 'Scroll bar width', 'widget::scrollable, stock'],
-  ['bar-rail', [39, 39, 39, 0.7], 'Scroll bar, track', 'theme small_widget'],
-  ['bar-thumb', [128, 128, 128, 0.7], 'Scroll bar, handle', 'theme neutral_6'],
+  ['bar-w', 8, 'Scroll bar width', 'stock widget::scrollable, colours from the theme'],
+  ['bar-rail', [39, 39, 39, 0.7]],
+  ['bar-thumb', [128, 128, 128, 0.7]],
   ['divider', [68, 68, 68, 1], 'Line above "Enter name manually..."', 'divider::horizontal::light(), 1 px high, 8 px shorter on each side'],
   ['manual-indent', 10, '"Enter name manually...": extra indent', 'space, as upstream'],
-  ['Restart and shut down dialogs, all stock'],
-  ['dialog-w', 570, 'Width', 'widget::dialog(), centred on the screen'],
-  ['dialog-pad', 24, 'Padding', 'theme space_m'],
-  ['dialog-radius', 16, 'Radius', 'theme radius_m'],
-  ['dialog-fill', [39, 39, 39, 1], 'Fill', 'theme primary.base'],
-  ['dialog-text', W, 'Text and icon', 'theme primary.on'],
-  ['dialog-border', [82, 82, 82, 1], 'Border, 1 px', 'theme primary.divider'],
-  ['dialog-icon', 64, 'Icon size', 'icon::from_name(..).size(64)'],
-  ['dialog-icon-gap', 16, 'Space after the icon', 'theme space_s'],
-  ['title-size', 24, 'Title size', 'text::title3, Bold'],
-  ['title-line', 36, 'Title line height', 'text::title3'],
-  ['title-gap', 8, 'Space under the title', 'theme space_xxs; body text is 14 px, line 21 px'],
-  ['dialog-gap', 32, 'Space above the buttons', 'theme space_l'],
-  ['action-h', 32, 'Button height (radius is half)', 'button::suggested and button::standard'],
-  ['action-pad', 16, 'Button padding', 'theme space_s'],
-  ['action-gap', 8, 'Space between buttons', 'theme space_xxs'],
-  ['cancel-fill', [158, 158, 158, 0.25], 'Cancel', 'theme button.base'],
-  ['cancel-hover', [99, 99, 99, 0.4], 'Cancel, pointer over', 'theme button.hover'],
-  ['accent', [99, 208, 223, 1], 'Restart or Shut down', 'theme accent_button.base'],
-  ['accent-hover', [99, 186, 198, 1], 'Restart or Shut down, pointer over', 'theme accent_button.hover'],
-  ['accent-text', [3, 3, 3, 1], 'Restart or Shut down, text', 'theme accent_button.on'],
+  ['Restart and shut down dialogs'],
+  ['dialog-w', 570, 'Width', 'stock widget::dialog(), centred on the screen, colours from the theme'],
+  ['dialog-pad', 24],
+  ['dialog-radius', 16],
+  ['dialog-fill', [39, 39, 39, 1]],
+  ['dialog-text', W],
+  ['dialog-border', [82, 82, 82, 1]],
+  ['dialog-icon', 64],
+  ['dialog-icon-gap', 16],
+  ['title-size', 24],
+  ['title-line', 36],
+  ['title-gap', 8],
+  ['dialog-gap', 32],
+  ['action-h', 32],
+  ['action-pad', 16],
+  ['action-gap', 8],
+  ['cancel-fill', [158, 158, 158, 0.25]],
+  ['cancel-hover', [99, 99, 99, 0.4]],
+  ['accent', [99, 208, 223, 1]],
+  ['accent-hover', [99, 186, 198, 1]],
+  ['accent-text', [3, 3, 3, 1]],
 ];
 /* Places that are not a single number. */
 const PLACES = [
@@ -477,7 +477,7 @@ const STATES = {
   infos: ['PAM messages + Caps Lock + error', { prompt: [PW, true, ''], caps: true, error: true, infos: [...LOCKED, EXPIRE] }, 'The worst case: Caps Lock, the error, then three PAM messages.'],
   user: ['User menu', { menu: 'user' }, 'With 6 or more users the list scrolls, with a line above "Enter name manually...".'],
   session: ['Session menu', { menu: 'session' }, 'The sessions installed on the computer. The chosen one has the check mark.'],
-  access: ['Accessibility menu', { menu: 'access' }, 'Active options have a check mark. Upstream keeps this menu open after a choice; here it closes.'],
+  access: ['Accessibility menu', { menu: 'access' }, 'Active options have a check mark. As upstream, this menu stays open after a choice.'],
   layout: ['Layout menu', { menu: 'layout' }, 'As on the lock screen, 24 px from the right edge.'],
   entername: ['Enter user name', { entering: true }, 'As upstream: no avatar and no name, and a plain text field. To go back, choose a user in the user menu.'],
   restart: ['Restart dialog', { dialog: 'restart' }, 'Modal: only its two buttons work. At 0 the computer restarts.'],
@@ -556,13 +556,13 @@ function acted(text) {
 }
 
 const MARK = '<svg class="ic" viewBox="0 0 16 16" aria-label="Current"><path d="M13.300 3 6 10.300 2.700 7 1.300 8.400 6 13.100l8.700-8.700z"/></svg>';
-function item(text, checked, act) {
+function item(text, checked, act, stay) {
   const b = document.createElement('button'), t = document.createElement('span');
   b.type = 'button'; t.className = 'label'; t.textContent = text; t.dataset.t = 'Menu item';
   if (checked !== null) { const m = document.createElement('span'); m.className = 'mark'; if (checked) m.innerHTML = MARK; b.append(m); }
   else b.className = 'manual';
   b.append(t);
-  b.onclick = () => { app.menu = null; act(); acted(); };
+  b.onclick = () => { if (!stay) app.menu = null; act(); acted(); };
   return b;
 }
 function userMenu(names) {
@@ -637,7 +637,7 @@ function render() {
   const fill = {
     user: () => userMenu(names),
     session: () => SESSIONS[ui.names].map((n, i) => item(n, i === session, () => { session = i; })),
-    access: () => ACCESS.map((n, i) => item(n, access[i], () => { access[i] = !access[i]; })),
+    access: () => ACCESS.map((n, i) => item(n, access[i], () => { access[i] = !access[i]; }, true)),
     layout: () => LAYOUTS[ui.names].map(([, n], i) => item(n, i === layout, () => { layout = i; })),
   }[app.menu];
   $('menu').replaceChildren(...(fill ? fill() : []));
