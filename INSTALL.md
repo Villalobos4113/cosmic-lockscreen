@@ -82,7 +82,12 @@ scripts/preview.sh /usr/bin/cosmic-greeter
 scripts/preview.sh
 ```
 
-If it says that programs in `/tmp` do not run, set `TMPDIR` to another folder: `TMPDIR=~/.cache scripts/preview.sh`.
+If it says that programs in `/tmp` do not run, set `TMPDIR` to another folder, for both:
+
+```sh
+TMPDIR=~/.cache scripts/preview.sh /usr/bin/cosmic-greeter
+TMPDIR=~/.cache scripts/preview.sh
+```
 
 Unlock with your real password. To leave without it, close the window or press Ctrl+C in the terminal. Check that:
 
@@ -165,7 +170,7 @@ The screen can switch by itself. If you used the text console, go back to it wit
 
 The new login screen goes in `/opt/cosmic-login`, next to the stock one. No packaged file changes.
 
-**The stock one starts by itself** when a file of ours is missing or was changed (in the program itself, a change is not noticed), when the `cosmic-greeter` package or its greetd configuration changed, when the new one crashes, and after two starts in a row without a login.
+**The stock one starts by itself** when a file of ours is missing or was changed (in the program itself, a change is not noticed), when the `cosmic-greeter` package or its greetd configuration changed, when the new one crashes, and after two starts in a row without a login. Our files and the greetd configuration are checked when the service starts: after a restart of the service or a reboot. The package version is also checked after each log out.
 
 **Nothing helps by itself** when the new one is frozen or blank, when the graphics or the compositor do not work, or when greetd itself fails. Then you need the text console.
 
@@ -326,9 +331,9 @@ Run `git pull`, then repeat the version check in [part 1](#1-files-and-packages)
 | `keep`: "there is no trial from this boot" | The computer has rebooted. Start again at [Trial](#trial) |
 | `keep`: "nobody has logged in through the new login screen" | Save your work, log out, and log in through the new one. If the stock one shows, do steps 2 to 4 of the trial. Then `keep` |
 | `keep`: "its last start did not end with a login" | Save your work, log out, and log in through the new one. Then `keep`. If the stock one shows, run `try` again |
-| Another error from `keep` | Read it. If you came from a trial, nothing was made permanent, except when `keep` was interrupted at its very end. If you are not sure, run the undo |
-| The undo says that something else is in a folder | It is not ours, so the undo left it there. It can also have the name of one of our files, for example a folder with that name. The stock login screen is back all the same |
-| The undo: "this did not work completely" | The lines above it say what stayed. The login screen is restarted all the same |
+| Another error from `keep` | Read it. If you came from a trial, nothing was made permanent, except when it says "MAY BE PERMANENT", or when `keep` was interrupted at its very end. Then, or if you are not sure, run the undo |
+| The undo says that something else is in a folder | It is not ours, so the undo left it there. It can also have the name of one of our files, for example a folder with that name. If the undo does not report an error too, the stock login screen is back all the same |
+| The undo: "this did not work completely" | The lines above it say what stayed. The login screen is restarted all the same, if `cosmic-greeter` is the one in use |
 
 ### When the script refuses
 

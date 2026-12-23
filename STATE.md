@@ -8,7 +8,7 @@ What is true now. No history: that is in git.
 - Both follow the approved designs, `docs/mockup.html` and `docs/mockup-login.html`. The field is white at 0.10, with no blur, border or lock icon. The eye shows once something is typed.
 - `/etc/cosmic-lockscreen.conf` turns buttons on and off, on both screens. `cosmic-lockscreen.conf.example` has the names and the defaults.
 - `scripts/preview.sh` shows the lock screen in a window, and with `--login` the login screen.
-- `scripts/login.sh` installs the login screen next to the stock one: `try`, then `keep` (decision 10). Before greetd, the service runs `check` and starts the stock setup if something is missing or changed. `INSTALL.md` covers both screens.
+- `scripts/login.sh` installs the login screen next to the stock one: `try`, then `keep` (decision 10). Before greetd, the service runs `check` and starts the stock setup if something is missing or changed. So a changed file shows after a restart of the service or a reboot, a changed package version also after a log out. `INSTALL.md` covers both screens.
 - Upstream is pinned to cosmic-greeter 1.12.0, commit `55719f95d277c1b2b00aee866dd4aa7ef2fb193e`.
 - `main` has only an older lock screen patch. It takes squash-merged pull requests, and the `build` check must pass.
 
