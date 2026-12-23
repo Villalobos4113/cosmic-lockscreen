@@ -5,14 +5,16 @@
 
 # remove <directory> <file>...
 # Deletes these files, and the directory if nothing else is in it. Never follows a link.
+# Sets status to 1 if one of the files stays, or may stay.
 remove() {
     from=$1
     shift
     if [ -L "$from" ]; then
-        echo "$from is a link, so it was left alone." >&2
+        echo "error: $from is a link, so it was left alone." >&2
+        status=1
         return
     fi
-    for f in "$@"; do rm -f "$from/$f"; done
+    for f in "$@"; do rm -f "$from/$f" || status=1; done
     [ ! -d "$from" ] || rmdir "$from" 2>/dev/null ||
         echo "$from was not removed. Something else is in it:" "$(ls -A "$from")" >&2
 }
@@ -37,12 +39,7 @@ main() {
     # without the files.
     status=0
     for base in /etc /run; do
-        d=$base/systemd/system/cosmic-greeter.service.d
-        remove "$d" cosmic-login.conf cosmic-login.conf.new
-        if [ -e "$d/cosmic-login.conf" ] || [ -L "$d/cosmic-login.conf" ]; then
-            echo "error: could not remove $d/cosmic-login.conf. Without the other files it does nothing." >&2
-            status=1
-        fi
+        remove "$base/systemd/system/cosmic-greeter.service.d" cosmic-login.conf cosmic-login.conf.new
     done
     sync
     systemctl daemon-reload || status=1
@@ -51,8 +48,12 @@ main() {
         [ -L "$d" ] || remove "$d/bin" cosmic-greeter
         remove "$d" cosmic-greeter-macos greetd.toml built-for id sums check undo
     done
-    rm -rf /run/cosmic-greeter/cosmic-login.started /run/cosmic-greeter/cosmic-login.worked
-    echo "Removed."
+    rm -rf /run/cosmic-greeter/cosmic-login.started /run/cosmic-greeter/cosmic-login.worked || status=1
+    if [ "$status" = 0 ]; then
+        echo "Removed."
+    else
+        echo "error: this did not work completely, see above. Going on." >&2
+    fi
 
     # Another login screen may be in use. Without a link, this one may still run, or try to.
     link=/etc/systemd/system/display-manager.service
