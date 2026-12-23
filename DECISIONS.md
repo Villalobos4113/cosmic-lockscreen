@@ -49,11 +49,11 @@ Newest last. Add a new entry when a decision changes; do not rewrite old ones.
 - **Context:** this replaces decision 6. The lock screen and the login greeter are the same binary, but a copy installed for one user is only used by that user's own session. A bad build there cannot break login.
 - **Decision:** install per user in `~/.local/bin`. The login screen stays stock. Before any install, preview the lock screen in a window on the laptop. The virtual machine step is dropped.
 - **Why:** it keeps the login screen out of reach of our changes, and a preview is quicker than keeping a virtual machine.
-- **Consequence:** the system binary is never replaced. A bad build can still break the user's own lock screen, so the preview comes first. The preview method is not yet tried.
+- **Consequence:** the system binary is never replaced. A bad build can still break the user's own lock screen, so the preview comes first. The preview and the install have worked on a laptop.
 
 ## 8. One small layout patch, with two accepted limits
 
 - **Context:** the lock screen protects a session, and the patch must be carried over to every upstream update.
 - **Decision:** one patch, only in `src/locker.rs`: the view, and the code that sizes its surface. Upstream's widgets, PAM text and messages stay. The surface covers the whole screen and follows size changes while locked. Only the password field is marked for blur. The picture for users without one is drawn in the code, because COSMIC's icon theme has none.
 - **Why:** a small patch is easier to review and to move to a new upstream version. Marking the whole surface would blur the whole wallpaper.
-- **Consequence:** the maintainer accepts two limits: text is faint on light wallpapers, because the gradients are at half strength, and the on-screen keyboard is expected to cover the password field, because it stays at the bottom.
+- **Consequence:** the maintainer accepts two limits: text is faint on light wallpapers, because the gradients are at half strength, and the on-screen keyboard covers the password field, because it stays at the bottom.

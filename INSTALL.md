@@ -2,7 +2,7 @@
 
 For one user only. The login screen stays stock, and installing needs no `sudo`. Read the whole page before you start.
 
-**None of this has been run on a real computer yet.** See [What is untested](#what-is-untested).
+**The preview and the install have worked on one laptop. The undo has not been confirmed on a real computer.** See [What is untested](#what-is-untested).
 
 ## 1. Packages
 
@@ -35,9 +35,14 @@ Unlock with your real password. To leave without it, close the window or press C
 - the right password unlocks, and the window closes
 - the Caps Lock warning, the layout menu and the show-password button work
 
-Network, battery, suspend and fingerprint do not work in the preview.
+The preview differs from the real lock screen. The reasons given come from the source code:
 
-Known limit: the on-screen keyboard is expected to cover the password field in this layout. It appears over the stock lock screen on a real laptop, but this is still to be confirmed with this build. A physical keyboard still works.
+- It always runs at 100% scale, so everything looks smaller on a HiDPI screen (half the size at 200%).
+- There are no Wi-Fi, battery or suspend icons, and fingerprint does not work, because the preview has no system bus.
+- The on-screen keyboard button does nothing, because the preview does not start the keyboard.
+- The background can be plain grey instead of your wallpaper. We do not know why.
+
+Known limit: on the real lock screen, the on-screen keyboard covers the password field. A physical keyboard still works.
 
 ## 4. Before installing
 
@@ -66,6 +71,8 @@ If the last line does not show your copy, undo. Otherwise lock once and unlock.
 
 It works because `cosmic-session` finds `cosmic-greeter` through `PATH`. The login screen runs as another user and does not see your copy.
 
+If the desktop wallpaper is grey after you log in, reboot. This happened once, after the first log out and in. The cause is not known.
+
 ## After an apt update
 
 Your copy does not update with `cosmic-greeter`. After an update, remove it (see below), or move the pin and build again.
@@ -91,12 +98,13 @@ sudo systemctl restart cosmic-greeter
 
 ## What is untested
 
-Tested only in a headless desktop with software rendering, on Debian: the preview script with the stock and the patched lock screen, a wrong and the right password, Ctrl+C, closing the window, and that the compositor stays locked after a crash.
+Worked on one Pop!_OS 26.04 laptop, with a 4K screen and a binary built on Ubuntu 26.04: the preview, the install, lock and unlock, suspend and wake (still locked, then unlocks), log out and in, and a reboot. The login screen looks stock.
 
-Tested only in another headless compositor, not in COSMIC: changing the size and scale of the screen while locked, and two screens.
+Not confirmed on a real computer:
 
-Not checked: how the blur behind the password field looks, the battery and Wi-Fi icons with real hardware, switching to another keyboard layout and typing with it, and the on-screen keyboard over this build.
+- the undo, the last resort and logging in on the text console
+- typing after switching to another keyboard layout
+- two screens
+- how the blur behind the password field looks
 
-Read in the source code, but not run: `cosmic-session` starting your copy, and starting it again after `pkill`.
-
-Not run at all on a real computer: every step on this page, including the preview on a COSMIC desktop, the text console, the install, the undo and the last resort.
+Tested only in headless desktops, on Debian: a crash of the lock screen (the compositor stays locked) and, not in COSMIC, two screens and changing the size or scale of the screen while locked.

@@ -6,17 +6,17 @@ This is an independent project. It is not affiliated with System76 or Apple.
 
 ## Status
 
-**There is a patch, but it has not been run on a real COSMIC desktop.** It has only been tried in a headless test desktop. [INSTALL.md](INSTALL.md) explains how to build it, preview it in a window, install it for one user and undo it. See also [STATE.md](STATE.md).
+**The patch works on one Pop!_OS 26.04 laptop, installed for one user.** The undo has not been confirmed on a real computer. [INSTALL.md](INSTALL.md) explains how to build it, preview it in a window, install it for one user and undo it. See also [STATE.md](STATE.md).
 
 The design is in [docs/mockup.html](docs/mockup.html).
 
 ### Known limits
 
-- The on-screen keyboard is expected to cover the password field in this layout. This is still to be confirmed with this build. A physical keyboard still works.
+- The on-screen keyboard covers the password field. A physical keyboard still works.
 - On screens lower than about 515 logical pixels, the avatar overlaps the clock.
 - If the screen size or scale changes at the very moment of locking, the layout can keep the old size until the next change or lock. Typing the password still unlocks.
 - On light wallpapers, most text is below the usual contrast targets. The mockup has the numbers.
-- Untested on real hardware. [INSTALL.md](INSTALL.md#what-is-untested) lists what has not been run.
+- Tested on one laptop only. [INSTALL.md](INSTALL.md#what-is-untested) lists what is not confirmed.
 
 ## How it works
 

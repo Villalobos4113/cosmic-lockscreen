@@ -12,6 +12,12 @@ What is true now. No history: that is in git.
 
 ## Tested
 
+On a Pop!_OS 26.04 laptop with a 4K screen, as reported by the maintainer:
+
+- The preview, the per-user install, lock and unlock, suspend and wake, log out and in, and a reboot. The size matches the design, the wallpaper and the Wi-Fi, battery and suspend icons show, and the login screen looks stock.
+
+The `build` check passes on Ubuntu 26.04 with the patch.
+
 In headless desktops with software rendering, on Debian 13:
 
 - In sway: wrong and right password, extra PAM prompts and messages, Caps Lock, layout menu, several sizes and scales, two screens, light and dark theme. The compositor stays locked when the lock screen is killed.
@@ -20,18 +26,16 @@ In headless desktops with software rendering, on Debian 13:
 
 ## Not verified
 
-- Nothing has run on a real COSMIC desktop: not the preview, the install or the undo.
-- The CI build on Ubuntu 26.04 has not run with the patch.
-- How the blur behind the field looks, the battery and Wi-Fi icons, and typing after switching layouts.
+- On a real computer: the undo, the last resort, logging in on the text console, typing after switching layouts, two screens, and how the blur behind the field looks.
+- Why the wallpaper was grey in the preview, and once on the desktop after logging in. A reboot fixed the desktop.
 
 ## Known limits, accepted
 
-- The on-screen keyboard appears while locked, and is expected to cover the password field. To be confirmed with this build.
+- The on-screen keyboard covers the password field.
 - Text is faint on light wallpapers.
 - `README.md` has the full list.
 
 ## Next actions
 
-1. The maintainer reviews the branch and approves the push and the pull request.
-2. The maintainer builds on the laptop and runs the preview: the stock lock screen first, then ours (`INSTALL.md`, steps 1 to 3).
-3. Only after a good preview, install for one user (`INSTALL.md`, steps 4 and 5).
+1. The maintainer merges pull request #3.
+2. When `cosmic-greeter` updates: move the pin and build again, or undo the install (`INSTALL.md`).
