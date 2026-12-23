@@ -53,7 +53,8 @@ inside() {
     cosmic-bg &
     bg=$!
     "$binary" || status=$?
-    kill "$bg" 2>/dev/null || true
+    # If it has ended, its number can belong to another process by now.
+    [[ $(jobs -pr) != "$bg" ]] || kill "$bg" 2>/dev/null || true
     if ((status == 0)); then
         echo "Unlocked. The preview is over."
     else
@@ -140,8 +141,12 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
+# The path goes into PATH and D-Bus addresses, where a colon, for example, has a meaning.
+where=$(realpath -- "${TMPDIR:-/tmp}")
+(LC_ALL=C && [[ $where =~ ^[A-Za-z0-9/._-]+$ ]]) ||
+    die "the path of the temporary directory has unusual characters. Set TMPDIR to another one, like /tmp"
 # Ctrl+C must not stop mktemp between making the directory and printing its name.
-tmp=$(trap '' INT TERM HUP && mktemp -d -p "$(realpath -- "${TMPDIR:-/tmp}")")
+tmp=$(trap '' INT TERM HUP && mktemp -d -p "$where")
 
 # Copies, so the preview never writes to your real settings.
 mkdir -m 700 "$tmp"/{run,config,state,bin}
@@ -151,11 +156,19 @@ for kind in config state; do
     [[ $kind == config ]] || default=$HOME/.local/state
     [[ ! -d ${!var:-$default}/cosmic ]] || cp -rL -- "${!var:-$default}/cosmic" "$tmp/$kind/"
 done
+# stand_in <command> <script>: the preview runs the script in place of the command.
+stand_in() {
+    local file=$tmp/bin/$1
+    # shellcheck disable=SC2016 # $1 is for the script
+    printf '#!/bin/bash\n[[ ${1-} != --is-stand-in ]] || exit 0\n%s\n' "$2" >"$file"
+    chmod +x "$file"
+    if [[ $(PATH=$tmp/bin:$PATH type -P "$1") != "$file" ]] || ! "$file" --is-stand-in; then
+        die "programs in $where do not run. Set TMPDIR to another directory"
+    fi
+}
 # A compositor tells systemd its WAYLAND_DISPLAY. This one must not.
-for cmd in systemctl dbus-update-activation-environment; do
-    printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/$cmd"
-    chmod +x "$tmp/bin/$cmd"
-done
+stand_in systemctl 'exit 0'
+stand_in dbus-update-activation-environment 'exit 0'
 
 # Only a file named with --conf counts, not one that is left in the environment.
 if [[ -n $conf ]]; then
@@ -167,12 +180,10 @@ fi
 
 if [[ $screen == login ]]; then
     # The real screen reader would speak, and write to your real files.
-    printf '#!/bin/sh\necho "Screen reader: it would start now."\nexec sleep infinity\n' >"$tmp/bin/orca"
-    chmod +x "$tmp/bin/orca"
+    stand_in orca 'echo "Screen reader: it would start now."; exec sleep infinity'
     # The real on-screen keyboard. It must end with the login screen, and it writes a lot.
     if osk=$(command -v cosmic-osk); then
-        printf '#!/bin/bash\nexec setpriv --pdeathsig KILL -- %q "$@" >/dev/null 2>&1\n' "$osk" >"$tmp/bin/cosmic-osk"
-        chmod +x "$tmp/bin/cosmic-osk"
+        stand_in cosmic-osk "exec setpriv --pdeathsig KILL -- $(printf %q "$osk") \"\$@\" >/dev/null 2>&1"
     fi
     mkdir -m 700 "$tmp/cache"
     settings+=("XDG_CACHE_HOME=$tmp/cache")
@@ -183,11 +194,12 @@ fi
 
 # No system bus: without logind, the lock screen locks at once and exits after the unlock.
 # The login screen gets a bus with fake services from its preview program.
+# This address never works, because /dev/null is not a directory.
 env -u XDG_SESSION_ID -u COSMIC_SESSION_SOCK -u NOTIFY_SOCKET -u WAYLAND_SOCKET -u DISPLAY \
     -u HOST_XDG_CONFIG_HOME -u HOST_XDG_STATE_HOME -u DBUS_SESSION_BUS_ADDRESS \
     -u FLATPAK_ID -u LIBEI_SOCKET "${settings[@]}" \
     PATH="$tmp/bin:$PATH" XDG_RUNTIME_DIR="$tmp/run" XDG_CONFIG_HOME="$tmp/config" XDG_STATE_HOME="$tmp/state" \
-    DBUS_SYSTEM_BUS_ADDRESS="unix:path=$tmp/no-system-bus" WAYLAND_DISPLAY="$real" COSMIC_BACKEND=winit \
+    DBUS_SYSTEM_BUS_ADDRESS=unix:path=/dev/null/no-system-bus WAYLAND_DISPLAY="$real" COSMIC_BACKEND=winit \
     setsid dbus-run-session -- "$comp" --no-xwayland \
     "$(realpath -- "${BASH_SOURCE[0]}")" --inside \
     "$screen" "$binary" "$tmp" "$real" "${options[@]}" </dev/null &
