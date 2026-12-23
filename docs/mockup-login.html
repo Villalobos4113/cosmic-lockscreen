@@ -128,10 +128,6 @@ body.locked { overflow: hidden; }
   background: var(--t-pill-fill); border-radius: calc(var(--t-pill-h) / 2);
 }
 #pill.witheye { padding-right: var(--t-eye-pad); }
-.alt #pill, .alt #username {
-  --t-pill-fill: var(--t-alt-fill); --t-text: var(--t-alt-text); --t-placeholder: var(--t-alt-text);
-  color: var(--t-text);
-}
 /* The one thing here that iced does not draw: a simulation of the blur that cosmic-comp may add behind the field. */
 .blur #pill, .blur #username { -webkit-backdrop-filter: blur(var(--t-blur)); backdrop-filter: blur(var(--t-blur)); }
 #pill > .box32 { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 16px; }
@@ -199,7 +195,7 @@ body.locked { overflow: hidden; }
 <main>
   <h1>Cosmic Lockscreen: login screen mockup</h1>
   <p class="soft">The design of the COSMIC login screen: the look of the lock screen (<code>docs/mockup.html</code>), with the buttons left and right. It is drawn at real logical pixels and scaled to fit. The buttons in the mock screen work. The users, wallpapers and avatars are invented.</p>
-  <p class="box"><b>Approved, except two proposed changes that wait for approval:</b> the new password and user name field, and the settings that show or hide each bottom button. No code is written for this screen yet.</p>
+  <p class="box"><b>Approved, with the light password and user name field, the button settings and their defaults.</b> No code is written for this screen yet.</p>
 
   <div id="work">
     <div id="stagewrap">
@@ -211,9 +207,8 @@ body.locked { overflow: hidden; }
   </div>
 
   <h2>What is new</h2>
-  <p class="soft">What differs from the lock screen, and the proposed field, in logical pixels. The drawing reads these same values. Everything else, light text on light wallpapers included, is as in the lock screen mockup (<code>docs/mockup.html</code>). Theme colours are those of the default dark theme and follow the user's theme.</p>
-  <p class="box"><b>The proposed field with white text is hard to read on light wallpapers.</b> Measured from rendered pixels, on all four screens: with one status line or none, the placeholder and the typed text are about 2:1 on the light wallpaper and 1.84 on plain white; the target is 4.5. With many PAM messages the field is higher up, where the gradient is weaker, and the placeholder falls to 1.63 and 1.48. On the dark wallpaper it is at least 5.3.</p>
-  <p class="box"><b>With the alternative, the text in the field is readable everywhere.</b> Choose "Lighter, dark text" under "Field colours" to see it: a stronger white fill, 0.60, with near-black text (20, 20, 20), for the user name too. Measured the same way, its text is at least 6.78 on the dark wallpaper, 11.90 on the light one and 13.43 on plain white. Its edge is 5.33, 1.59 and 1.42; the target is 3.</p>
+  <p class="soft">What differs from the lock screen, and the new field, in logical pixels. The drawing reads these same values. Everything else, light text on light wallpapers included, is as in the lock screen mockup (<code>docs/mockup.html</code>). Theme colours are those of the default dark theme and follow the user's theme.</p>
+  <p class="box"><b>The white text in the field is hard to read on light wallpapers. The maintainer accepts this limit.</b> Measured from rendered pixels, on all four screens: with one status line or none, the placeholder and the typed text are 2.20 on the light wallpaper and 2.01 on plain white; the target is 4.5. With many PAM messages the field is higher up, where the gradient is weaker, and the placeholder falls to 1.74 and 1.56. On the dark wallpaper it is at least 6.94. The eye is at least 7.61 on the dark wallpaper, 2.28 on the light one and 2.01 on plain white. The field's edge is 1.62, 1.14 and 1.10; the target is 3 for both. These numbers are without blur; the blur changes them very little.</p>
   <table id="tokens">
     <thead><tr><th>Value</th><th>Setting</th><th>libcosmic hook</th></tr></thead>
     <tbody></tbody>
@@ -227,9 +222,10 @@ body.locked { overflow: hidden; }
     <li><b>The eye comes and goes.</b> It shows once something is typed, on any PAM prompt. As upstream, that includes prompts whose text may be seen, such as a one-time code. Focus and cursor belong to the field, which is found again by its id, so they stay when the icon is added or removed. The height does change: 32 px of icon against 19.6 px of text. The two paddings in the table keep it at 40 px and keep the text in place.</li>
     <li><b>Shown stays shown.</b> As upstream, if someone shows the password and then deletes it all, the next text is still shown. The eye is then gone until the first character is typed.</li>
     <li><b>Placeholder.</b> "Enter Password" replaces only the prompt "Password", with or without a colon and spaces around it. Everything else is PAM's own text, so other languages and other questions are never hidden.</li>
-    <li><b>Blur.</b> The blur here is a simulation in the browser. On a computer the patch only marks the field, and cosmic-comp may blur what is behind it. This is not confirmed on a real screen, so the fill is the same with and without it. The marked shape has corners of 16 px, fixed in <code>src/common.rs</code>, and the field has 20 px. With no ring to hide them, small blurred corners may show; fixing that means changing that file, which both screens use.</li>
-    <li><b>User button: a lockout risk.</b> Hiding it also hides "Enter name manually...", so someone who is not in the list cannot log in, and with several users nobody can switch. Proposal: one setting with three values. <i>Automatic</i> (default) hides it only when the list has exactly one user, <i>always</i> shows it, <i>off</i> hides it. With an empty list automatic must show it, or nobody can log in. Computers with accounts that are not listed need <i>always</i>.</li>
-    <li><b>Buttons that are off.</b> They are not added to their row, so there is no gap. The names of the settings and where they are stored are open; these are proposals. If the settings cannot be read, use the defaults.</li>
+    <li><b>Blur.</b> The blur here is a simulation in the browser. On a computer the patch only marks the field, and cosmic-comp may blur what is behind it. This is not confirmed on a real screen, so the fill is the same with and without it. The marked shape has corners of 16 px, fixed in <code>src/common.rs</code>, and the field has 20 px. That file is not changed, so small blurred corners may show. This is accepted.</li>
+    <li><b>User button: a lockout risk.</b> Hiding it also hides "Enter name manually...", so someone who is not in the list cannot log in, and with several users nobody can switch. So this setting has three values. <i>Automatic</i> (default) hides it only when the list has exactly one user, <i>always</i> shows it, <i>off</i> hides it. With an empty list automatic must show it, or nobody can log in. Computers with accounts that are not listed need <i>always</i>.</li>
+    <li><b>Buttons that are off.</b> They are not added to their row, so there is no gap.</li>
+    <li><b>Settings file.</b> One file for both screens will hold the button settings: <code>/etc/cosmic-lockscreen.conf</code>. It does not exist yet. If it is missing or broken, the defaults will apply. The names of the settings inside it are still open.</li>
     <li><b>What is lost when a button is off.</b> The login screen runs cosmic-comp with one program, and in that mode cosmic-comp loads no keyboard shortcuts. So nothing in this list has a COSMIC shortcut here. This was read in the source, not tried.
       <ul>
         <li>User: choosing another user and entering a name.</li>
@@ -404,14 +400,12 @@ const TOKENS = [
   ['top-gradient', { stops: [[0, 0.29], [0.2, 0.275], [0.54, 0.215], [0.7, 0.13], [0.85, 0.045], [1, 0]] }],
   ['bottom-h', 480],
   ['bottom-gradient', { stops: [[0, 0], [0.15, 0.035], [0.35, 0.14], [0.6, 0.285], [0.72, 0.335], [1, 0.36]] }],
-  ['Password and user name field (proposed, also for the lock screen)'],
-  ['pill-fill', [255, 255, 255, 0.25], 'Fill, no border', 'Appearance.background, border_width 0. The same with and without blur'],
+  ['Password and user name field, also for the lock screen'],
+  ['pill-fill', [255, 255, 255, 0.16], 'Fill, no border', 'Appearance.background, border_width 0. The same with and without blur'],
   ['placeholder', W, 'Placeholder', 'Appearance.placeholder_color; "Enter Password", "Username:" or the PAM prompt'],
   ['pill-pad', 16, 'Padding, left; and right without the eye', 'padding([10.2, 16.0]), so that the height is still 40'],
   ['eye-pad', 8, 'Padding, right, with the eye', 'padding: top 4, right 8, bottom 4, left 16'],
   ['blur', 16, 'Blur, simulated in this page', 'a guess: cosmic-comp takes the strength from the theme'],
-  ['alt-fill', [255, 255, 255, 0.6], 'Alternative: fill', 'in place of the fill above; shown with "Field colours"'],
-  ['alt-text', [20, 20, 20, 1], 'Alternative: text, placeholder, caret and eye', 'text_color, placeholder_color and icon_color; white without the alternative'],
   ['Status text'],
   ['bottom-pad', 65, 'Space under the status text', 'column padding; the lock screen has 44. 1 px above the buttons'],
   ['lines-h', 21, 'Room kept for status text', 'space in the status row; the lock screen has 42. The sum is the same'],
@@ -453,7 +447,7 @@ const PLACES = [
   ['Buttons'],
   ['Bottom left', 'User, Session, Accessibility', '24 px from both edges. Size, gap and colours as on the lock screen'],
   ['Bottom right', 'On-screen keyboard, Keyboard layout, Suspend, Restart, Shut down', 'the last two are new; same style'],
-  ['Button settings (proposed)'],
+  ['Button settings'],
   ['User', 'automatic (default), always, off', 'automatic: hidden only when the list has exactly one user'],
   ['Session, Suspend, Restart, Shut down', 'on (default), off', 'push(..) on the row only when on; the row spacing leaves no gap'],
   ['Accessibility, On-screen keyboard, Keyboard layout', 'off (default), on', 'the same'],
@@ -542,12 +536,11 @@ const SCREENS = { laptop: ['Laptop 1920 x 1200', 1920, 1200], large: ['Large 256
 const CONTROLS = [
   ['state', 'State', Object.entries(STATES).map(([k, v]) => [k, v[0]])],
   ['screen', 'Screen', Object.entries(SCREENS).map(([k, v]) => [k, v[0]])],
-  ['btn-user', 'User button (proposed setting)', [['auto', 'Automatic'], ['always', 'Always'], ['off', 'Off']]],
+  ['btn-user', 'User button (setting)', [['auto', 'Automatic'], ['always', 'Always'], ['off', 'Off']]],
   ['users', 'Users', [['one', 'One'], ['several', 'Several (8)']]],
   ['names', 'Names', [['normal', 'Normal'], ['long', 'Long']]],
   ['wall', 'Wallpaper', [['dark', 'Dark'], ['light', 'Light']]],
   ['blur', 'Field background (the blur is simulated)', [['yes', 'Frosted with blur'], ['no', 'Same without blur']]],
-  ['field', 'Field colours', [['light', 'Light, white text'], ['lighter', 'Lighter, dark text']]],
   ['avatar', 'Avatar', [['yes', 'Picture'], ['no', 'None']]],
   ['battery', 'Battery', [['yes', 'Shown'], ['no', 'None']]],
   ['clock', 'Clock', [['24', '24 h'], ['12', '12 h']]],
@@ -556,7 +549,7 @@ const CONTROLS = [
 function buttonSettings() {
   const f = document.createElement('fieldset'), l = document.createElement('legend'), d = document.createElement('div'), sets = document.createElement('div');
   f.className = 'wide'; d.className = 'opts'; sets.className = 'opts sets';
-  l.textContent = 'Bottom buttons (proposed settings)';
+  l.textContent = 'Bottom buttons (settings)';
   for (const [k, text, def] of BUTTONS) {
     const lab = document.createElement('label'), inp = document.createElement('input'), s = document.createElement('span');
     inp.type = 'checkbox'; inp.name = 'btn-' + k; inp.checked = def === 'on'; ui[inp.name] = def; s.textContent = text;
@@ -679,7 +672,6 @@ function render() {
   [$('faceback'), $('shirt')].forEach((e, i) => e.setAttribute('fill', FACES[user % FACES.length][i]));
 
   screen_.classList.toggle('blur', ui.blur === 'yes');
-  screen_.classList.toggle('alt', ui.field === 'lighter');
   show('username', app.entering);
   show('pill', !!app.prompt);
   if (app.prompt) {
