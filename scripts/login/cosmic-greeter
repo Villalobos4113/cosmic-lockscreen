@@ -18,12 +18,20 @@ stock() {
     exec /usr/bin/cosmic-greeter "$@"
 }
 
+# Every "try" has its own id. First, because "try" can replace the files at any time.
+id=$(cat "$dir/id")
+[ -n "$id" ] || stock "$dir/id is missing or empty" "$@"
+# The service has checked this too (see check), but the package can change while it runs.
 built=$(cat "$dir/built-for")
-installed=$(/usr/bin/dpkg-query -W -f '${Version}' cosmic-greeter) || installed=
+installed=$(/usr/bin/dpkg-query -W -f '${db:Status-Status} ${Version}' cosmic-greeter) || installed=
 [ -n "$built" ] || stock "$dir/built-for is missing or empty" "$@"
-[ "$installed" = "$built" ] || stock "the package is '$installed', not '$built'" "$@"
+[ "$installed" = "installed $built" ] || stock "the package is '$installed', not 'installed $built'" "$@"
 starts=0
-[ ! -e "$mark" ] || starts=$(wc -l <"$mark")
+if [ -e "$mark" ] || [ -L "$mark" ]; then
+    # Reading a FIFO, for example, would wait for ever.
+    { [ -f "$mark" ] && [ ! -L "$mark" ]; } || stock "$mark is not a plain file" "$@"
+    starts=$(wc -l <"$mark")
+fi
 # Also stock if the file cannot be read: then $starts is empty, and the test fails.
 [ "$starts" -lt 2 ] || stock "the last two starts of the patched one did not end well" "$@"
 echo start >>"$mark" || stock "cannot write $mark" "$@"
@@ -32,10 +40,12 @@ echo start >>"$mark" || stock "cannot write $mark" "$@"
 /usr/bin/setpriv --pdeathsig TERM "$dir/cosmic-greeter-macos" "$@"
 status=$?
 if [ "$status" = 0 ]; then
-    # It ends with 0 only after greetd has accepted a login. Without $mark, "try" has replaced the
+    # It ends with 0 only after greetd has accepted a login. With another id, "try" has replaced the
     # files since this start, and this login says nothing about the new ones.
-    [ ! -e "$mark" ] || touch "$worked"
-    rm -f "$mark"
+    if [ "$(cat "$dir/id")" = "$id" ]; then
+        touch "$worked"
+        rm -f "$mark"
+    fi
     exit 0
 fi
 

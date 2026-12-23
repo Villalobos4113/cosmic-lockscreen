@@ -3,6 +3,20 @@
 # Back to the stock login screen. Usage: sudo /opt/cosmic-login/undo
 # It works when parts of the install are missing, and can run again.
 
+# remove <directory> <file>...
+# Deletes these files, and the directory if nothing else is in it. Never follows a link.
+remove() {
+    from=$1
+    shift
+    if [ -L "$from" ]; then
+        echo "$from is a link, so it was left alone." >&2
+        return
+    fi
+    for f in "$@"; do rm -f "$from/$f"; done
+    [ ! -d "$from" ] || rmdir "$from" 2>/dev/null ||
+        echo "$from was not removed. Something else is in it:" "$(ls -A "$from")" >&2
+}
+
 # A function, so that sh has read everything before the file deletes itself.
 main() {
     if [ "$(id -u)" != 0 ]; then
@@ -14,34 +28,45 @@ main() {
     trap '' HUP INT PIPE
     PATH=/usr/sbin:/usr/bin:/sbin:/bin
     cd /
+    # Not at the same time as "try" or "keep". But whatever they do, this must go on.
+    if ! { command exec 9>/run/cosmic-login.lock && flock -w 15 9; }; then
+        echo "scripts/login.sh may still be running. Going on without waiting for it." >&2
+    fi
 
-    left=
+    # Every step works alone: the service starts the stock login screen when it finds the drop-in
+    # without the files.
+    status=0
     for base in /etc /run; do
         d=$base/systemd/system/cosmic-greeter.service.d
-        rm -f "$d/cosmic-login.conf" "$d/cosmic-login.conf.new"
-        # Only removes it if it is empty.
-        rmdir "$d" 2>/dev/null
+        remove "$d" cosmic-login.conf cosmic-login.conf.new
         if [ -e "$d/cosmic-login.conf" ] || [ -L "$d/cosmic-login.conf" ]; then
-            left="$left $d/cosmic-login.conf"
+            echo "error: could not remove $d/cosmic-login.conf. Without the other files it does nothing." >&2
+            status=1
         fi
     done
     sync
-    # Without the files, a drop-in that is still in use would stop the login screen from starting.
-    if [ -n "$left" ]; then
-        echo "error: could not remove$left. Nothing else was changed." >&2
-        exit 1
-    fi
-    if ! systemctl daemon-reload; then
-        echo "error: systemd did not reload. The login screen is stock after a reboot." >&2
-        exit 1
-    fi
-    rm -rf /opt/cosmic-login /opt/cosmic-login.new
-    rm -f /run/cosmic-greeter/cosmic-login.started /run/cosmic-greeter/cosmic-login.worked
+    systemctl daemon-reload || status=1
+    for d in /opt/cosmic-login /opt/cosmic-login.new; do
+        # "bin" first, because it is in the other one. With a link there, only the link would go.
+        [ -L "$d" ] || remove "$d/bin" cosmic-greeter
+        remove "$d" cosmic-greeter-macos greetd.toml built-for id sums check undo
+    done
+    rm -rf /run/cosmic-greeter/cosmic-login.started /run/cosmic-greeter/cosmic-login.worked
+    echo "Removed."
 
-    echo "Removed. Restarting the login screen."
+    # Another login screen may be in use. Without a link, this one may still run, or try to.
+    link=/etc/systemd/system/display-manager.service
+    used=$(readlink -f "$link")
+    if [ "${used##*/}" != cosmic-greeter.service ] &&
+        { [ -L "$link" ] || [ -e "$link" ] || [ "$(systemctl is-active cosmic-greeter.service)" = inactive ]; }; then
+        echo "Nothing was restarted, because cosmic-greeter is not the login screen in use."
+        exit "$status"
+    fi
+    echo "Restarting the login screen."
     # After several crashes in a row, systemd refuses a restart until this.
     systemctl reset-failed cosmic-greeter.service 2>/dev/null
     # Last, because it closes the session, and maybe this script.
-    systemctl restart cosmic-greeter.service
+    systemctl restart cosmic-greeter.service || status=1
+    exit "$status"
 }
 main "$@"; exit

@@ -14,7 +14,7 @@ umask 022
 usage="usage: sudo scripts/login.sh try [binary] | keep"
 dest=/opt/cosmic-login
 new=$dest.new
-files=(cosmic-greeter-macos bin/cosmic-greeter greetd.toml built-for undo)
+files=(cosmic-greeter-macos bin/cosmic-greeter greetd.toml built-for id sums check undo)
 stock=/usr/bin/cosmic-greeter
 unit=cosmic-greeter.service
 unit_file=/usr/lib/systemd/system/$unit
@@ -22,17 +22,21 @@ config=/etc/greetd/cosmic-greeter.toml
 etc_dir=/etc/systemd/system/$unit.d
 run_dir=/run/systemd/system/$unit.d
 name=cosmic-login.conf
+display_manager=/etc/systemd/system/display-manager.service
 # See scripts/login/cosmic-greeter.
 mark=/run/cosmic-greeter/cosmic-login.started
 worked=/run/cosmic-greeter/cosmic-login.worked
 stock_exec="ExecStart=greetd --config $config"
 stock_command='command = "cosmic-greeter-start"'
 # shellcheck disable=SC2016 # $PATH is for the shell that greetd starts
-our_command='command = "env PATH=/opt/cosmic-login/bin:$PATH cosmic-greeter-start"'
+our_command='command = '\''env PATH="/opt/cosmic-login/bin:$PATH" cosmic-greeter-start'\'''
 drop_in="# From cosmic-lockscreen, scripts/login.sh. Undo: sudo $dest/undo
+# With any problem in $dest, this starts greetd as the packaged service does.
 [Service]
 ExecStart=
-ExecStart=greetd --config $dest/greetd.toml"
+ExecStart=/bin/sh -c 'unset PWD; why=\$\$($dest/check 2>&1) && exec greetd --config $dest/greetd.toml; (logger -t cosmic-login \"stock login screen: \$\$why\" &); exec greetd --config $config'
+# The name in the journal, which would be sh.
+SyslogIdentifier=greetd"
 
 there() { [[ -e $1 || -L $1 ]]; }
 
@@ -44,13 +48,14 @@ root_dir() {
 
 our_config() { sed "s|^command = .*|$our_command|" "$config"; }
 
-# Runs --version as the user of the login screen, so missing libraries and permissions show.
+# Prints the version line of program $1, with its commit.
+# Runs it as the user of the login screen, so missing libraries and permissions show.
 version_of() {
     local out
     out=$(env -i PATH="$PATH" timeout 20 runuser -u cosmic-greeter -- setpriv --pdeathsig TERM "$1" --version) ||
         die "$1 does not run as the user cosmic-greeter"
-    [[ $out =~ ^cosmic-greeter\ ([0-9][0-9.]*)( |$) ]] || die "$1 does not tell its version"
-    echo "${BASH_REMATCH[1]}"
+    [[ $out =~ ^cosmic-greeter\ [0-9][0-9.]*( |$) ]] || die "$1 does not tell its version"
+    printf '%s\n' "$out"
 }
 
 # Sets $version, or stops if the package is not the one the patches are for.
@@ -63,13 +68,16 @@ check_package() {
     [[ $version == *"~${pin:0:7}" ]] ||
         die "the package cosmic-greeter is $version, but the patches are for commit ${pin:0:7}"
     # Reports files that are not as packaged. Settings files (c) may differ; the config is checked below.
-    changed=$(dpkg --verify cosmic-greeter | grep -v '^[^ ]* c ') || true
+    changed=$(dpkg --verify cosmic-greeter) || die "dpkg --verify does not work"
+    changed=$(grep -v '^[^ ]* c ' <<<"$changed") || true
     [[ -z $changed ]] || die "files of the package cosmic-greeter were changed:" "$changed"
 }
 
 check_service() {
     local d f prop
     [[ -d /run/systemd/system ]] || die "systemd is not running"
+    [[ $(readlink -f "$display_manager") == "$unit_file" ]] ||
+        die "cosmic-greeter is not the login screen in use: $display_manager does not lead to $unit_file"
     for d in /etc /run /usr/local/lib; do
         ! there "$d/systemd/system/$unit" || die "$d/systemd/system/$unit replaces the packaged service"
     done
@@ -111,11 +119,11 @@ check_paths() {
 
 # Stops unless directory $1 holds every file, only root can write to it, and the binary runs.
 check_files() {
-    local f odd
+    local f odd stock_line
     for f in "${files[@]}"; do
         [[ -f $1/$f && ! -L $1/$f && -s $1/$f ]] || die "$1/$f is missing or empty"
     done
-    for f in cosmic-greeter-macos bin/cosmic-greeter undo; do
+    for f in cosmic-greeter-macos bin/cosmic-greeter check undo; do
         [[ $(stat -c %a "$1/$f") == 755 ]] || die "$1/$f is not executable for all"
     done
     odd=$(find "$1" \( ! -user root -o ! -group root -o -perm /022 \))
@@ -123,15 +131,21 @@ check_files() {
     [[ $(<"$1/greetd.toml") == "$(our_config)" ]] || die "$1/greetd.toml does not match $config"
     [[ $(<"$1/built-for") == "$version" ]] ||
         die "installed over cosmic-greeter $(<"$1/built-for"), but now it is $version. Build again and run: try"
-    f=$(version_of "$stock")
-    odd=$(version_of "$1/cosmic-greeter-macos")
-    [[ $odd == "$f" ]] || die "the binary is version $odd, but the stock one is $f"
+    # As the service will do it.
+    odd=$("$1/check" 2>&1) || die "$1/check fails:" "$odd"
+    stock_line=$(version_of "$stock")
+    binary_line=$(version_of "$1/cosmic-greeter-macos")
+    # The second word is the version. The commits differ.
+    [[ $(cut -d ' ' -f 2 <<<"$binary_line") == "$(cut -d ' ' -f 2 <<<"$stock_line")" ]] ||
+        die "the binary is '$binary_line', but the stock one is '$stock_line'"
 }
 
 # In one step: the drop-in is there with all its text, or not at all.
 write_drop_in() {
     mkdir -p "$1"
-    printf '%s\n' "$drop_in" >"$1/$name.new"
+    # noclobber: only into a new file, never into one that is there or that a link leads to.
+    rm -f "$1/$name.new"
+    (set -o noclobber && printf '%s\n' "$drop_in" >"$1/$name.new")
     mv -fT "$1/$name.new" "$1/$name"
 }
 
@@ -143,29 +157,32 @@ remove_drop_in() {
 # True if systemd has loaded our drop-in $1, and only that.
 loaded() {
     [[ $(systemctl show -p DropInPaths --value "$unit") == "$1" &&
-        $(systemctl show -p ExecStart --value "$unit") == *" --config $dest/greetd.toml ;"* ]]
+        $(systemctl show -p ExecStart --value "$unit") == *"$dest/check "*" --config $dest/greetd.toml; "* ]]
 }
 
 # shellcheck disable=SC2317 # called by the trap
 cleanup() {
+    trap '' INT TERM HUP
     rm -rf "$new"
-    [[ -z $undo_dir ]] || { remove_drop_in "$undo_dir" && systemctl daemon-reload; } || true
+    [[ -n $undo_dir ]] || return 0
+    { remove_drop_in "$undo_dir" && systemctl daemon-reload; } || true
+    [[ $undo_dir != "$etc_dir" ]] || echo "The new login screen was not made permanent." >&2
 }
 
 try() {
     local binary=$1
     # First next to the old install, which stays as it is until everything is checked.
     rm -rf "$new"
-    trap cleanup EXIT
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
-    trap 'exit 129' HUP
     install -d -o root -g root -m 755 "$new" "$new/bin"
     install -o root -g root -m 755 "$binary" "$new/cosmic-greeter-macos"
     install -o root -g root -m 755 "$root/scripts/login/cosmic-greeter" "$new/bin/cosmic-greeter"
+    install -o root -g root -m 755 "$root/scripts/login/check" "$new/check"
     install -o root -g root -m 755 "$root/scripts/login/undo" "$new/undo"
     our_config >"$new/greetd.toml"
     printf '%s\n' "$version" >"$new/built-for"
+    cat /proc/sys/kernel/random/uuid >"$new/id"
+    # For "check": the files that must stay as they are now. The binary is not in it, to start fast.
+    (cd "$new" && sha256sum "$config" greetd.toml bin/cosmic-greeter built-for id check undo >sums)
     check_files "$new"
 
     # Back to stock before the files change. If this stops halfway, the login screen is stock.
@@ -176,7 +193,7 @@ try() {
     # The files must be on the disk before a drop-in that needs them, and the old drop-in gone.
     sync
     # What the old files did is no proof for the new ones, and no reason against them.
-    rm -f "$mark" "$worked"
+    rm -rf "$mark" "$worked"
     rm -rf "$dest"
     mv -T "$new" "$dest"
 
@@ -186,21 +203,32 @@ try() {
     loaded "$run_dir/$name" || die "systemd did not load $run_dir/$name. The login screen is stock."
     undo_dir=
     cat <<MSG
-Installed as a trial. Nothing has changed on the screen yet.
+Installed as a trial: $binary_line
+Nothing has changed on the screen yet.
 
 1. Save your work. The next step CLOSES ALL OPEN DESKTOP SESSIONS.
 2. Start the new login screen:   sudo systemctl restart cosmic-greeter
 3. Log in through it. If you like it, run:   sudo scripts/login.sh keep
 
-If the stock one shows instead, this tells why:   journalctl -b -t cosmic-login
+If the stock one shows instead, this tells why:   sudo journalctl -b -t cosmic-login
 Without "keep", the login screen is stock again after a reboot.
 To go back at once, also from a text console (Ctrl+Alt+F3):   sudo $dest/undo
 MSG
 }
 
+has_drop_in() { [[ -f $1/$name && $(<"$1/$name") == "$drop_in" ]]; }
+
 keep() {
-    [[ -f $run_dir/$name && $(<"$run_dir/$name") == "$drop_in" ]] ||
-        die "there is no trial from this boot. Run first: sudo scripts/login.sh try"
+    if has_drop_in "$etc_dir" && ! there "$run_dir/$name"; then
+        check_files "$dest"
+        loaded "$etc_dir/$name" || die "systemd has not loaded $etc_dir/$name. Run again: sudo scripts/login.sh try"
+        [[ ! -e $mark || (-f $mark && $(wc -l <"$mark") -lt 2) ]] ||
+            die "the new login screen is permanent, but its last two starts did not end with a login." \
+                "The stock one shows until a reboot. This tells more: sudo journalctl -b -t cosmic-login"
+        echo "The new login screen is already permanent."
+        return
+    fi
+    has_drop_in "$run_dir" || die "there is no trial from this boot. Run first: sudo scripts/login.sh try"
     [[ -d $dest ]] || die "$dest is missing"
     [[ ! -e $mark ]] ||
         die "the new login screen is on the screen now, or its last start did not end with a login." \
@@ -214,11 +242,16 @@ keep() {
     loaded "$run_dir/$name" || loaded "$etc_dir/$name" || die "systemd has not loaded the trial. Run again: sudo scripts/login.sh try"
 
     sync
+    # The one in /run stays until the end: if this fails, the trial goes on.
+    undo_dir=$etc_dir
     write_drop_in "$etc_dir"
     sync
-    remove_drop_in "$run_dir"
     systemctl daemon-reload
-    loaded "$etc_dir/$name" || die "systemd did not load $etc_dir/$name. Go back with: sudo $dest/undo"
+    loaded "$etc_dir/$name" || die "systemd did not load $etc_dir/$name"
+    # "undo" does not wait for ever, so the files may be gone.
+    check_files "$dest"
+    undo_dir=
+    remove_drop_in "$run_dir"
     cat <<MSG
 The new login screen is permanent. After an update of cosmic-greeter, the stock one shows.
 To go back (this closes all open desktop sessions):   sudo $dest/undo
@@ -237,12 +270,17 @@ if [[ $1 == try ]]; then
     [[ -f $binary ]] || die "$binary is not a file"
 fi
 cd /
-# Not two at the same time.
-exec 9<"$root/scripts/login.sh"
-flock -n 9 || die "scripts/login.sh is already running"
+# Not two at the same time, from any copy of this repository. "undo" uses the same lock.
+exec 9>/run/cosmic-login.lock
+flock -n 9 || die "another try, keep or undo is running"
 undo_dir=
 version=
+binary_line=
 check_package
 check_service
 check_paths
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 if [[ $1 == try ]]; then try "$binary"; else keep; fi

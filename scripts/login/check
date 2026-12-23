@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Succeeds only if the patched login screen may start. If not, says why.
+# The service runs this as root before greetd, as /opt/cosmic-login/check. scripts/login.sh installs
+# and runs it too. Nothing here may wait for ever: the login screen waits for it.
+cd "${0%/*}" || exit 1
+
+built=$(cat built-for)
+# shellcheck disable=SC2016 # dpkg-query fills these in
+installed=$(timeout -k 1 5 dpkg-query -W -f '${db:Status-Status} ${Version}' cosmic-greeter)
+if [ -z "$built" ] || [ "$installed" != "installed $built" ]; then
+    echo "the package cosmic-greeter is '$installed', not 'installed $built'"
+    exit 1
+fi
+if [ ! -s cosmic-greeter-macos ] || [ ! -x cosmic-greeter-macos ]; then
+    echo "$PWD/cosmic-greeter-macos is missing, empty or not executable"
+    exit 1
+fi
+# Our other files, and the packaged configuration of greetd that ours was made from.
+timeout -k 1 5 sha256sum -c --quiet sums
