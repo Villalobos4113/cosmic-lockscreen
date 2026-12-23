@@ -193,7 +193,7 @@ body.locked { overflow: hidden; }
 <main>
   <h1>Cosmic Lockscreen: login screen mockup</h1>
   <p class="soft">The design of the COSMIC login screen: the look of the lock screen (<code>docs/mockup.html</code>), with the buttons left and right. It is drawn at real logical pixels and scaled to fit. The buttons in the mock screen work. The users, wallpapers and avatars are invented.</p>
-  <p class="box"><b>Approved, with the light password and user name field, the button settings and their defaults.</b> No code is written for this screen yet.</p>
+  <p class="box"><b>Approved, with the light password and user name field, the button settings and their defaults.</b> The patches in <code>patches/</code> have it.</p>
 
   <div id="work">
     <div id="stagewrap">
@@ -216,14 +216,14 @@ body.locked { overflow: hidden; }
   <ul>
     <li><b>Status text grows upwards.</b> The text ends 65 px above the bottom, over the buttons, and the block above it moves up. So it cannot touch the buttons, however long it is. With no text or one line, everything sits where the lock screen has it. With two or more lines the block is higher than on the lock screen. On 1280 x 720 there is room for 9 lines under a one-line name; more would reach the clock.</li>
     <li><b>While checking.</b> The login screen removes the field, unlike the lock screen. Put the lock screen's empty 40 px slot there, also when no prompt has arrived yet.</li>
-    <li><b>Field widget.</b> <code>secure_input</code> has both icons built in. Use <code>text_input</code> with <code>.password()</code> while the text is hidden, and add <code>.trailing_icon(..)</code>, the same button that <code>secure_input</code> builds, only when the eye must show. Masking, <code>on_input</code>, <code>on_submit</code> and the id work the same. This was read in the source of libcosmic; it is not compiled or run yet.</li>
+    <li><b>Field widget.</b> <code>secure_input</code> has both icons built in. Use <code>text_input</code> with <code>.password()</code> while the text is hidden, and add <code>.trailing_icon(..)</code>, the same button that <code>secure_input</code> builds, only when the eye must show. Masking, <code>on_input</code>, <code>on_submit</code> and the id work the same. The patch does it this way.</li>
     <li><b>The eye comes and goes.</b> It shows once something is typed, on any PAM prompt. As upstream, that includes prompts whose text may be seen, such as a one-time code. Focus and cursor belong to the field, which is found again by its id, so they stay when the icon is added or removed. The height does change: 32 px of icon against 19.6 px of text. The two paddings in the table keep it at 40 px and keep the text in place.</li>
     <li><b>Shown stays shown.</b> As upstream, if someone shows the password and then deletes it all, the next text is still shown. The eye is then gone until the first character is typed.</li>
     <li><b>Placeholder.</b> "Enter Password" replaces only the prompt "Password", with or without a colon and spaces around it. Everything else is PAM's own text, so other languages and other questions are never hidden.</li>
     <li><b>No blur.</b> The patch draws no blur behind the field, only the white fill.</li>
     <li><b>User button: a lockout risk.</b> Hiding it also hides "Enter name manually...", so someone who is not in the list cannot log in, and with several users nobody can switch. So this setting has three values. <i>Automatic</i> (default) hides it only when the list has exactly one user, <i>always</i> shows it, <i>off</i> hides it. With an empty list automatic must show it, or nobody can log in. Computers with accounts that are not listed need <i>always</i>.</li>
     <li><b>Buttons that are off.</b> They are not added to their row, so there is no gap.</li>
-    <li><b>Settings file.</b> One file for both screens will hold the button settings: <code>/etc/cosmic-lockscreen.conf</code>. It does not exist yet. If it is missing or broken, the defaults will apply. The names of the settings inside it are still open.</li>
+    <li><b>Settings file.</b> One file for both screens holds the button settings: <code>/etc/cosmic-lockscreen.conf</code>. If it is missing or broken, the defaults apply. <code>cosmic-lockscreen.conf.example</code> has the names of the settings.</li>
     <li><b>What is lost when a button is off.</b> The login screen runs cosmic-comp with one program, and in that mode cosmic-comp loads no keyboard shortcuts. So nothing in this list has a COSMIC shortcut here. This was read in the source, not tried.
       <ul>
         <li>User: choosing another user and entering a name.</li>

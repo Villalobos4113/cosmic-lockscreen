@@ -166,7 +166,7 @@ body.locked { overflow: hidden; }
 <main>
   <h1>Cosmic Lockscreen: design mockup</h1>
   <p class="soft">The approved design: field always visible, 24 h clock, gradients at half their first strength. It is drawn at real logical pixels and scaled to fit. The user, the wallpapers and the avatar are invented.</p>
-  <p class="box"><b>Approved, with the light password field, the button settings and their defaults.</b> There is no code for these two yet. The installed patch still has the old field (lock icon, dark fill, thin light ring, the eye button always there, the PAM prompt as placeholder) and always shows its buttons: on-screen keyboard, keyboard layout and suspend.</p>
+  <p class="box"><b>Approved, with the light password field, the button settings and their defaults.</b> The patch in <code>patches/</code> has all of them.</p>
 
   <div id="work">
     <div id="stagewrap">
@@ -195,13 +195,13 @@ body.locked { overflow: hidden; }
   <ul>
     <li><b>Surface size.</b> Upstream draws its menu in a subsurface at most 866 px wide that starts 32 px from the top. This design needs one that covers the whole output. The sizes are set in <code>locker.rs</code>, in the output-created and info-update paths.</li>
     <li><b>Wallpaper.</b> The locker does not draw it. The compositor shows it behind the transparent lock surface.</li>
-    <li><b>Field widget.</b> <code>secure_input</code> has both icons built in. Use <code>text_input</code> with <code>.password()</code> while the text is hidden, and add <code>.trailing_icon(..)</code>, the same button that <code>secure_input</code> builds, only when the eye must show. Masking, <code>on_input</code>, <code>on_submit</code> and the id work the same. This was read in the source of libcosmic; it is not compiled or run yet.</li>
+    <li><b>Field widget.</b> <code>secure_input</code> has both icons built in. Use <code>text_input</code> with <code>.password()</code> while the text is hidden, and add <code>.trailing_icon(..)</code>, the same button that <code>secure_input</code> builds, only when the eye must show. Masking, <code>on_input</code>, <code>on_submit</code> and the id work the same. The patch does it this way.</li>
     <li><b>The eye comes and goes.</b> It shows once something is typed, on any PAM prompt. As upstream, that includes prompts whose text may be seen, such as a one-time code. Focus and cursor belong to the field, which is found again by its id, so they stay when the icon is added or removed. The height does change: 32 px of icon against 19.6 px of text. The two paddings in the table keep it at 40 px and keep the text in place.</li>
     <li><b>Shown stays shown.</b> As upstream, if someone shows the password and then deletes it all, the next text is still shown. The eye is then gone until the first character is typed.</li>
     <li><b>Placeholder.</b> "Enter Password" replaces only the prompt "Password", with or without a colon and spaces around it. Everything else is PAM's own text, so other languages and other questions are never hidden.</li>
     <li><b>No blur.</b> The patch draws no blur behind the field, only the white fill.</li>
     <li><b>Buttons that are off.</b> They are not added to the row, so there is no gap.</li>
-    <li><b>Settings file.</b> One file for both screens will hold the button settings: <code>/etc/cosmic-lockscreen.conf</code>. It does not exist yet. If it is missing or broken, the defaults will apply. The names of the settings inside it are still open.</li>
+    <li><b>Settings file.</b> One file for both screens holds the button settings: <code>/etc/cosmic-lockscreen.conf</code>. If it is missing or broken, the defaults apply. <code>cosmic-lockscreen.conf.example</code> has the names of the settings.</li>
     <li><b>What is lost when a button is off.</b>
       <ul>
         <li>Keyboard layout: seeing the current layout and picking one with the mouse. Super + Space should still go to the next layout: cosmic-comp allows that shortcut while locked. This was read in the source, not tried.</li>
