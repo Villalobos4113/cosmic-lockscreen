@@ -10,6 +10,8 @@ This is an independent project. It is not affiliated with System76 or Apple.
 
 The design is in [docs/mockup.html](docs/mockup.html).
 
+**The login screen is in progress.** It will get the same look. There is only a proposed design so far, in [docs/mockup-login.html](docs/mockup-login.html), and no code: the login screen is still the stock one.
+
 ### Known limits
 
 - The on-screen keyboard covers the password field. A physical keyboard still works.
@@ -20,7 +22,7 @@ The design is in [docs/mockup.html](docs/mockup.html).
 
 ## How it works
 
-The COSMIC lock screen is part of [cosmic-greeter](https://github.com/pop-os/cosmic-greeter), in `src/locker.rs`. The same binary is also the login greeter. This repo keeps a series of patches for one fixed upstream commit, not a copy or a fork:
+The COSMIC lock screen is part of [cosmic-greeter](https://github.com/pop-os/cosmic-greeter), in `src/locker.rs`. The same binary is also the login greeter, in `src/greeter.rs`. This repo keeps a series of patches for one fixed upstream commit, not a copy or a fork:
 
 - `upstream.pin`: the upstream commit
 - `patches/`: our changes, one patch per commit
@@ -29,10 +31,11 @@ The COSMIC lock screen is part of [cosmic-greeter](https://github.com/pop-os/cos
 ## Goals
 
 - A macOS-style lock screen for COSMIC on Pop!_OS 26.04.
+- The same look for the login screen (in progress).
 
 ## Non-goals
 
-- Replacing the login greeter or changing how it behaves
+- Changing how the login screen behaves
 - Changing authentication
 - Sending AI-assisted work upstream (see [CONTRIBUTING.md](CONTRIBUTING.md))
 - Prebuilt binaries in git
