@@ -18,13 +18,16 @@ The approved designs are [docs/mockup.html](docs/mockup.html) and [docs/mockup-l
 ### Known limits
 
 - The on-screen keyboard covers the password field. A physical keyboard still works.
+- The buttons for the on-screen keyboard, the keyboard layout and accessibility are off by default. Turn them on if somebody needs them to log in.
+- Once shown, a password stays shown, also after you delete all of it, until you hide it again with the eye button. The button is not there while the field is empty.
+- The eye button also works while the password is being checked, as on the stock screens.
 - On screens lower than about 515 logical pixels, the avatar overlaps the clock.
-- If the screen size or scale changes at the very moment of locking, the layout can keep the old size until the next change or lock. Typing the password still unlocks.
+- If a screen reports no size, or its size or scale changes at the very moment of locking, the lock screen can be laid out for another size until the next change or lock. Typing the password still unlocks.
 - On light wallpapers, most text is below the usual contrast targets. The mockups have the numbers.
 - Login screen: many long system messages can reach the clock. In a test, 12 long ones did at 1280x720.
 - Login screen: after a burst of many display changes, it can show the old size for some seconds.
 - Login screen: with a wallpaper file above about 9 MB, your picture and theme can be missing. The stock one has the same problem. Seen only in a test.
-- Login screen: if it freezes or stays blank, nothing detects it. The undo from a text console brings the stock one back.
+- Login screen: the stock one takes over after a crash, but not if the new one freezes or stays blank, or if the graphics, the compositor or greetd fail. Then the undo from a text console is the way back.
 - The lock screen was tested on one laptop only, and the login screen on none. [INSTALL.md](INSTALL.md#what-is-untested) lists what is not confirmed.
 
 ## How it works
