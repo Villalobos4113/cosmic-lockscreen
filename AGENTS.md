@@ -8,6 +8,7 @@ Read `STATE.md` first: it says what is true now and what comes next.
 
 - `STATE.md`: current state and next actions, no history
 - `DECISIONS.md`: technical decisions and why
+- `docs/`: `mockup.html`, the design reference for the lock screen
 - `upstream.pin`: upstream URL and full commit hash
 - `patches/`: the patch series; written by `just export`, not by hand
 - `scripts/`: `setup-upstream.sh`, `export-patches.sh`, shared `lib.sh`
