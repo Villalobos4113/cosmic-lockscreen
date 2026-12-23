@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# There is no install recipe on purpose: nothing here is ready to install.
+# There is no install recipe on purpose. INSTALL.md says how to install.
 
 upstream := justfile_directory() / 'upstream'
 
@@ -7,13 +7,16 @@ upstream := justfile_directory() / 'upstream'
 # git client for it, but the git command works.
 export CARGO_NET_GIT_FETCH_WITH_CLI := 'true'
 
+# Recipes get their arguments as "$@", so that the shell does not interpret them.
+set positional-arguments
+
 # List the recipes
 default:
     @just --list
 
 # Clone upstream at the pin and apply patches/ (--force discards work in upstream/)
 setup *args:
-    scripts/setup-upstream.sh {{args}}
+    scripts/setup-upstream.sh "$@"
 
 # Write the commits in upstream/ back to patches/
 export:
