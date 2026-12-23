@@ -2,7 +2,7 @@
 # Settings for the login screen and the lock screen.
 # Copy this file to /etc/cosmic-lockscreen.conf. The values here are the defaults.
 #
-# Write "key = value", one per line. A comment needs its own line.
+# Write "key = value", one per line. "#" starts a comment, also after a value.
 # If the file is missing or broken, the defaults apply.
 # The file is read when a screen starts: changes show after the next start of the
 # login screen, and on the lock screen after the next login.
