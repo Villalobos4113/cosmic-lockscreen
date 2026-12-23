@@ -9,7 +9,7 @@ mark=/run/cosmic-greeter/cosmic-login.started
 
 # stock <reason> [arguments]
 stock() {
-    logger -t cosmic-login "stock login screen: $1" &
+    (logger -t cosmic-login "stock login screen: $1" &)
     shift
     exec /usr/bin/cosmic-greeter "$@"
 }
