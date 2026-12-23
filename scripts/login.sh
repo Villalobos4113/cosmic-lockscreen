@@ -182,7 +182,7 @@ cleanup() {
 }
 
 try() {
-    local binary=$1
+    local binary=$1 f
     # First next to the old install, which stays as it is until everything is checked.
     rm -rf "$new"
     made_new=1
@@ -206,7 +206,10 @@ try() {
     # The files must be on the disk before a drop-in that needs them, and the old drop-in gone.
     sync
     # They are about old installs. An old login screen that still runs can only make marks with its own id.
-    rm -rf "$marks".*
+    # Only names with an id in them are ours, and never a directory. The new id is not among them.
+    for f in "$marks".????????-????-????-????-????????????.{started,worked}; do
+        [[ -d $f && ! -L $f ]] || rm -f "$f"
+    done
     rm -rf "$dest"
     mv -T "$new" "$dest"
 

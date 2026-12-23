@@ -48,7 +48,11 @@ main() {
         [ -L "$d" ] || remove "$d/bin" cosmic-greeter
         remove "$d" cosmic-greeter-macos greetd.toml built-for id sums check undo
     done
-    rm -rf /run/cosmic-greeter/cosmic-login.* || status=1
+    # The marks. Only names with the id of an install in them are ours, and never a directory.
+    for f in /run/cosmic-greeter/cosmic-login.????????-????-????-????-????????????.*; do
+        case $f in *.started | *.worked) ;; *) continue ;; esac
+        { [ -d "$f" ] && [ ! -L "$f" ]; } || rm -f "$f" || status=1
+    done
     if [ "$status" = 0 ]; then
         echo "Removed."
     else
