@@ -13,8 +13,7 @@ A lock screen protects a session while its owner is away, so we treat every chan
 
 Do not put details in a public issue or pull request.
 
-1. Open the repo's **Security** tab. If there is a **Report a vulnerability** button, use it.
-2. If there is no button, open an issue that only asks for a private channel. Do not include any details, not even which part is affected.
+Open the repo's **Security** tab and use **Report a vulnerability**. Only the maintainer sees the report.
 
 There are no releases yet, so only the `main` branch is supported.
 

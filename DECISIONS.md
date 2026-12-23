@@ -36,3 +36,10 @@ Newest last. Add a new entry when a decision changes; do not rewrite old ones.
 - **Decision:** setup requires git-lfs and enables it only in the config of the `upstream/` clone. `just build` sets `CARGO_NET_GIT_FETCH_WITH_CLI=true`.
 - **Why:** both problems are upstream's, and this avoids patching the source.
 - **Consequence:** building in `upstream/` without `just build` needs that variable too.
+
+## 6. Test builds in a virtual machine first
+
+- **Context:** the lock screen and the login greeter are the same binary, so a bad build can lock people out.
+- **Decision:** run builds in a Pop!_OS 26.04 virtual machine with snapshots before trying them on a real computer.
+- **Why:** a snapshot undoes a broken login or lock screen.
+- **Consequence:** the virtual machine must exist before feature work starts.
