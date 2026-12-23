@@ -3,7 +3,7 @@
 # Install the patched login screen next to the stock one. Packaged files are not changed.
 # Usage: sudo scripts/login.sh try [binary]   a trial, gone after a reboot
 #                                             (default: upstream/target/release/cosmic-greeter)
-#        sudo scripts/login.sh keep           make the trial permanent
+#        sudo scripts/login.sh keep           make the trial permanent, after a login through it
 # Undo:  sudo /opt/cosmic-login/undo
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
@@ -24,6 +24,7 @@ run_dir=/run/systemd/system/$unit.d
 name=cosmic-login.conf
 # See scripts/login/cosmic-greeter.
 mark=/run/cosmic-greeter/cosmic-login.started
+worked=/run/cosmic-greeter/cosmic-login.worked
 stock_exec="ExecStart=greetd --config $config"
 stock_command='command = "cosmic-greeter-start"'
 # shellcheck disable=SC2016 # $PATH is for the shell that greetd starts
@@ -174,6 +175,8 @@ try() {
     [[ -z $(systemctl show -p DropInPaths --value "$unit") ]] || die "systemd still uses the old drop-in"
     # The files must be on the disk before a drop-in that needs them, and the old drop-in gone.
     sync
+    # What the old files did is no proof for the new ones, and no reason against them.
+    rm -f "$mark" "$worked"
     rm -rf "$dest"
     mv -T "$new" "$dest"
 
@@ -182,14 +185,14 @@ try() {
     systemctl daemon-reload
     loaded "$run_dir/$name" || die "systemd did not load $run_dir/$name. The login screen is stock."
     undo_dir=
-    rm -f "$mark"
     cat <<MSG
 Installed as a trial. Nothing has changed on the screen yet.
 
 1. Save your work. The next step CLOSES ALL OPEN DESKTOP SESSIONS.
 2. Start the new login screen:   sudo systemctl restart cosmic-greeter
-3. If you like it, log in and run:   sudo scripts/login.sh keep
+3. Log in through it. If you like it, run:   sudo scripts/login.sh keep
 
+If the stock one shows instead, this tells why:   journalctl -b -t cosmic-login
 Without "keep", the login screen is stock again after a reboot.
 To go back at once, also from a text console (Ctrl+Alt+F3):   sudo $dest/undo
 MSG
@@ -200,7 +203,12 @@ keep() {
         die "there is no trial from this boot. Run first: sudo scripts/login.sh try"
     [[ -d $dest ]] || die "$dest is missing"
     [[ ! -e $mark ]] ||
-        die "the new login screen is running or did not end well. Log in through it first, then run: keep"
+        die "the new login screen is on the screen now, or its last start did not end with a login." \
+            "Log in through it, then run: keep. If the stock one shows instead, run again: try"
+    [[ -e $worked ]] ||
+        die "nobody has logged in through the new login screen since the trial was installed." \
+            "Start it (this closes all open desktop sessions): sudo systemctl restart cosmic-greeter" \
+            "Log in through it, then run: keep"
     check_files "$dest"
     # With a drop-in in /etc too, an earlier "keep" was interrupted.
     loaded "$run_dir/$name" || loaded "$etc_dir/$name" || die "systemd has not loaded the trial. Run again: sudo scripts/login.sh try"

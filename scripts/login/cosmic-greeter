@@ -7,6 +7,9 @@ dir=/opt/cosmic-login
 # One line can come from outside, from a restart of the service for example. With two, something
 # fails (the compositor, for example): stock until the next reboot or install.
 mark=/run/cosmic-greeter/cosmic-login.started
+# A login through the patched binary worked since "try". "keep" needs it, and also that $mark is
+# not there, so a bad end after the login needs no change here.
+worked=/run/cosmic-greeter/cosmic-login.worked
 
 # stock <reason> [arguments]
 stock() {
@@ -29,6 +32,9 @@ echo start >>"$mark" || stock "cannot write $mark" "$@"
 /usr/bin/setpriv --pdeathsig TERM "$dir/cosmic-greeter-macos" "$@"
 status=$?
 if [ "$status" = 0 ]; then
+    # It ends with 0 only after greetd has accepted a login. Without $mark, "try" has replaced the
+    # files since this start, and this login says nothing about the new ones.
+    [ ! -e "$mark" ] || touch "$worked"
     rm -f "$mark"
     exit 0
 fi

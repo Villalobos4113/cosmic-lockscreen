@@ -36,7 +36,7 @@ main() {
         exit 1
     fi
     rm -rf /opt/cosmic-login /opt/cosmic-login.new
-    rm -f /run/cosmic-greeter/cosmic-login.started
+    rm -f /run/cosmic-greeter/cosmic-login.started /run/cosmic-greeter/cosmic-login.worked
 
     echo "Removed. Restarting the login screen."
     # After several crashes in a row, systemd refuses a restart until this.
