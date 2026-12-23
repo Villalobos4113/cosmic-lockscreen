@@ -30,7 +30,7 @@ With software rendering only:
 
 - The login screen on a real computer: its undo, a reboot after `keep`, suspend and wake, the restart and shut down buttons, two screens, menus and sizes in detail, stock after a crash or an apt update.
 - The new field and settings of the lock screen on a real computer. Also its undo, the last resort, typing after switching layouts, two screens.
-- The `build` check now also runs the unit tests and builds the login screen preview. It has not run on GitHub with these steps. In a local Ubuntu 26.04 container, the steps up to `just build` have passed; the two new ones have not finished yet.
+- The `build` check now also runs the unit tests and builds the login screen preview. It has not run on GitHub with these steps. In a local Ubuntu 26.04 container, all its steps passed.
 - Why the wallpaper was grey in the preview, and once on the desktop after logging in. A reboot fixed the desktop.
 
 ## Known limits, accepted
