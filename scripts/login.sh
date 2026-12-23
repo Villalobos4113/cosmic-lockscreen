@@ -30,10 +30,16 @@ stock_command='command = "cosmic-greeter-start"'
 # shellcheck disable=SC2016 # $PATH is for the shell that greetd starts
 our_command='command = '\''env PATH="/opt/cosmic-login/bin:$PATH" cosmic-greeter-start'\'''
 drop_in="# From cosmic-lockscreen, scripts/login.sh. Undo: sudo $dest/undo
-# With any problem in $dest, this starts greetd as the packaged service does.
+# Starts our login screen only if \"check\" says ok. With any problem in $dest, it runs the
+# start command of the packaged service, as it is there now. If that cannot be used, the one we know.
 [Service]
 ExecStart=
-ExecStart=/bin/sh -c 'unset PWD; why=\$\$($dest/check 2>&1) && [ \"\$\$why\" = ok ] && exec greetd --config $dest/greetd.toml; (logger -t cosmic-login \"stock login screen: \$\${why:-check said nothing}\" &); exec greetd --config $config'
+ExecStart=/bin/sh -c 'unset PWD line; \\
+  why=\$\$($dest/check 2>&1) && [ \"\$\$why\" = ok ] && exec greetd --config $dest/greetd.toml; \\
+  (logger -t cosmic-login \"stock login screen: \$\${why:-check said nothing}\" &); \\
+  while IFS=\" =\" read key value; do [ \"\$\$key\" != ExecStart ] || line=\$\${value#[-:+!]}; done <$unit_file; \\
+  (set -f; eval \"set -- \$\$line\"; [ -x \"\$\$(command -v \"\$\$1\")\" ]) >/dev/null 2>&1 || line=\"greetd --config $config\"; \\
+  set -f; eval \"exec \$\$line\"'
 # The name in the journal, which would be sh.
 SyslogIdentifier=greetd"
 
