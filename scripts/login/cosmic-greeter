@@ -1,0 +1,37 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Runs the patched login screen. If it cannot run or fails, runs the stock one.
+# Installed as /opt/cosmic-login/bin/cosmic-greeter by scripts/login.sh.
+dir=/opt/cosmic-login
+# There from the start of the patched binary until it ends well. If it is still there at the next
+# start, something failed (the compositor, for example): stock until the next reboot or install.
+mark=/run/cosmic-greeter/cosmic-login.started
+
+# stock <reason> [arguments]
+stock() {
+    logger -t cosmic-login "stock login screen: $1" &
+    shift
+    exec /usr/bin/cosmic-greeter "$@"
+}
+
+built=$(cat "$dir/built-for")
+installed=$(/usr/bin/dpkg-query -W -f '${Version}' cosmic-greeter) || installed=
+[ -n "$built" ] || stock "$dir/built-for is missing or empty" "$@"
+[ "$installed" = "$built" ] || stock "the package is '$installed', not '$built'" "$@"
+[ ! -e "$mark" ] || stock "the last start of the patched one did not end well" "$@"
+touch "$mark" || stock "cannot write $mark" "$@"
+
+# setpriv: if this shell is stopped, even with SIGKILL, the patched binary stops too.
+/usr/bin/setpriv --pdeathsig TERM "$dir/cosmic-greeter-macos" "$@"
+status=$?
+if [ "$status" = 0 ]; then
+    rm -f "$mark"
+    exit 0
+fi
+
+# It also fails when the compositor, our parent, was stopped. Then there is no screen for the
+# stock one. The wait gives the compositor time to be gone.
+sleep 1
+read -r _ _ _ parent _ <"/proc/$$/stat"
+[ -n "$parent" ] && [ "$parent" != "$PPID" ] && exit 1
+stock "the patched one ended with status $status" "$@"

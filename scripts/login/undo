@@ -1,0 +1,47 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Back to the stock login screen. Usage: sudo /opt/cosmic-login/undo
+# It works when parts of the install are missing, and can run again.
+
+# A function, so that sh has read everything before the file deletes itself.
+main() {
+    if [ "$(id -u)" != 0 ]; then
+        echo "error: run this with sudo" >&2
+        exit 1
+    fi
+    echo "Going back to the stock login screen. THIS CLOSES ALL OPEN DESKTOP SESSIONS."
+    # The terminal may close with the session.
+    trap '' HUP INT PIPE
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    cd /
+
+    left=
+    for base in /etc /run; do
+        d=$base/systemd/system/cosmic-greeter.service.d
+        rm -f "$d/cosmic-login.conf" "$d/cosmic-login.conf.new"
+        # Only removes it if it is empty.
+        rmdir "$d" 2>/dev/null
+        if [ -e "$d/cosmic-login.conf" ] || [ -L "$d/cosmic-login.conf" ]; then
+            left="$left $d/cosmic-login.conf"
+        fi
+    done
+    sync
+    # Without the files, a drop-in that is still in use would stop the login screen from starting.
+    if [ -n "$left" ]; then
+        echo "error: could not remove$left. Nothing else was changed." >&2
+        exit 1
+    fi
+    if ! systemctl daemon-reload; then
+        echo "error: systemd did not reload. The login screen is stock after a reboot." >&2
+        exit 1
+    fi
+    rm -rf /opt/cosmic-login /opt/cosmic-login.new
+    rm -f /run/cosmic-greeter/cosmic-login.started
+
+    echo "Removed. Restarting the login screen."
+    # After several crashes in a row, systemd refuses a restart until this.
+    systemctl reset-failed cosmic-greeter.service 2>/dev/null
+    # Last, because it closes the session, and maybe this script.
+    systemctl restart cosmic-greeter.service
+}
+main "$@"; exit
