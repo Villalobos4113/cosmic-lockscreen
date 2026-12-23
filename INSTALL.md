@@ -7,7 +7,7 @@ There are two separate parts. Each works without the other:
 
 Read the whole page before you start. **Stop at the first error**, and do not go on to the next command.
 
-**Both screens have run on one laptop only, the lock screen in an earlier version.** Not everything was tested there. See [What is untested](#what-is-untested).
+**Both screens have run on one laptop only.** Not everything was tested there. See [What is untested](#what-is-untested).
 
 ## 1. Files and packages
 
@@ -351,23 +351,22 @@ Do not work around it. If `try` fails later than that, the login screen is stock
 
 ## What is untested
 
-**Login screen: it works on one Pop!_OS 26.04 laptop**, with its real graphics card and Pop!_OS's own packages: the preview, logging in and `sudo` on the text console, the trial, a login, and `keep`.
+**Login screen: it works on one Pop!_OS 26.04 laptop**, with its real graphics card and Pop!_OS's own packages: the preview, logging in and `sudo` on the text console, the trial, a login, suspend and wake, the test of the undo, `keep`, and a reboot after it.
 
 Not confirmed on a real computer:
 
-- the undo, and a reboot after `keep`
-- suspend and wake on the login screen, and its restart and shut down buttons
+- the restart and shut down buttons
 - the menus and the sizes in detail
 - two screens
 - the stock one taking over after a crash or an apt update
 
 The rest was tested on software screens only. In an Ubuntu 26.04 container with the real greetd and `cosmic-comp`, but home-made packages: log in and out, try, keep, undo, `systemctl revert`, restarts of the container, a package update and crashes. With fakes for the rest: menus, settings, messages, sizes, two screens and the preview.
 
-**Lock screen: an earlier version**, with another password field and no settings, worked on one Pop!_OS 26.04 laptop with a 4K screen and a binary built on Ubuntu 26.04: the preview, the install, lock and unlock, suspend and wake (still locked, then unlocks), log out and in, and a reboot. The new field and the settings were tested only on software screens.
+**Lock screen: an earlier version**, with another password field and no settings, worked on one Pop!_OS 26.04 laptop with a 4K screen and a binary built on Ubuntu 26.04: the preview, the install, lock and unlock, suspend and wake (still locked, then unlocks), log out and in, and a reboot. The version with the new password field is now installed on the same laptop. The details of the field and the settings were tested only on software screens.
 
 Not confirmed on a real computer:
 
-- the new password field and the settings
+- the settings for the buttons
 - the undo and the last resort
 - typing after switching to another keyboard layout
 - the on-screen keyboard as it is now

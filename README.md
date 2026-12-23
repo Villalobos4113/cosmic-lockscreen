@@ -8,8 +8,8 @@ This is an independent project. It is not affiliated with System76 or Apple.
 
 Both screens are written and can be previewed in a window. [INSTALL.md](INSTALL.md) explains how to build, preview, install and undo each one.
 
-- **Lock screen:** an earlier version works on one Pop!_OS 26.04 laptop, installed for one user. Since then it has a new password field and settings for its buttons, tested only on software screens. The undo has not been confirmed on a real computer.
-- **Login screen:** works on one Pop!_OS 26.04 laptop, first as a trial, then kept. Suspend, the undo and a reboot are among the things not confirmed there. It installs next to the stock one, as a trial that ends with a reboot.
+- **Lock screen:** an earlier version works on one Pop!_OS 26.04 laptop, installed for one user. The version with the new password field is now installed there. The settings for its buttons and the undo have not been confirmed on a real computer.
+- **Login screen:** works on one Pop!_OS 26.04 laptop, first as a trial, then kept, also after suspend and a reboot. The undo worked there too. The restart and shut down buttons and two screens are among the things not confirmed there. It installs next to the stock one, as a trial that ends with a reboot.
 
 Some buttons are off by default: on-screen keyboard and keyboard layout on both screens, and accessibility on the login screen. You can turn them on in `/etc/cosmic-lockscreen.conf`. [cosmic-lockscreen.conf.example](cosmic-lockscreen.conf.example) has all the settings.
 

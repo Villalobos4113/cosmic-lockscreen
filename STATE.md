@@ -16,7 +16,7 @@ What is true now. No history: that is in git.
 
 On a Pop!_OS 26.04 laptop, by the maintainer, with the older lock screen patch from `main`: preview, per-user install, lock and unlock, suspend and wake, log out and in, reboot.
 
-On a Pop!_OS 26.04 laptop, by the maintainer, with the login screen of this branch: preview, login and `sudo` on the text console, `try`, a login, `keep`. So a real graphics card and Pop!_OS's own packages are covered, on one laptop.
+On a Pop!_OS 26.04 laptop, by the maintainer, with the login screen of this branch: preview, login and `sudo` on the text console, `try`, a login, suspend and wake, the test of the undo, `keep`, a reboot after it. The lock screen with the new password field is installed there too. So a real graphics card and Pop!_OS's own packages are covered, on one laptop.
 
 With software rendering only:
 
@@ -24,13 +24,12 @@ With software rendering only:
 - Login screen, in headless sway with fakes: in 20 scenarios, the same requests to greetd as stock (nothing more was compared); menus, settings, messages, sizes, two screens.
 - `login.sh`, in an Ubuntu 26.04 container with real greetd, `sudo` and `cosmic-comp` and home-made packages: try, keep, undo, revert, refusals, crashes, restarts, a package update, missing and changed files.
 - Both previews, in a real `cosmic-comp`.
-- The unit tests of the settings pass.
+- The `build` check builds the program, runs the unit tests and builds the login screen preview. All its steps also passed in a local Ubuntu 26.04 container.
 
 ## Not verified
 
-- The login screen on a real computer: its undo, a reboot after `keep`, suspend and wake, the restart and shut down buttons, two screens, menus and sizes in detail, stock after a crash or an apt update.
-- The new field and settings of the lock screen on a real computer. Also its undo, the last resort, typing after switching layouts, two screens.
-- The `build` check now also runs the unit tests and builds the login screen preview. It has not run on GitHub with these steps. In a local Ubuntu 26.04 container, all its steps passed.
+- The login screen on a real computer: the restart and shut down buttons, two screens, menus and sizes in detail, stock after a crash or an apt update.
+- The lock screen on a real computer: the settings for its buttons, its undo, the last resort, typing after switching layouts, the on-screen keyboard as it is now, two screens.
 - Why the wallpaper was grey in the preview, and once on the desktop after logging in. A reboot fixed the desktop.
 
 ## Known limits, accepted
