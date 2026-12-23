@@ -877,10 +877,10 @@ index 372653c3f5cd0e499d63a82185ad915ec64274c5..3c813ba38a6ffc6c122c3ee57caf1b19
              }
 diff --git a/src/settings.rs b/src/settings.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..7c85d2935249f5737c7e112641204efec6c88769
+index 0000000000000000000000000000000000000000..b113e8d07d5ef493d7f58788e47c7624663fc854
 --- /dev/null
 +++ b/src/settings.rs
-@@ -0,0 +1,344 @@
+@@ -0,0 +1,370 @@
 +// SPDX-License-Identifier: GPL-3.0-only
 +
 +//! Which buttons the lock screen and the login screen show.
@@ -911,9 +911,10 @@ index 0000000000000000000000000000000000000000..7c85d2935249f5737c7e112641204efe
 +
 +#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 +pub enum UsersButton {
-+    /// Hidden only when the list has exactly one user. With an empty list it is the only way in.
++    /// Hidden only when the list has exactly one user.
 +    Auto,
 +    On,
++    /// Shown only when the list is empty: then the button is the only way in.
 +    Off,
 +}
 +
@@ -963,11 +964,16 @@ index 0000000000000000000000000000000000000000..7c85d2935249f5737c7e112641204efe
 +
 +    fn parse(text: &str) -> Self {
 +        let mut buttons = Self::default();
++        let mut bad = Vec::new();
 +        for (i, line) in text.lines().enumerate() {
 +            let line = line.split('#').next().unwrap_or_default().trim();
 +            if !line.is_empty() && buttons.set(line).is_none() {
-+                tracing::warn!("settings line {} is ignored: {line:?}", i + 1);
++                bad.push(i + 1);
 +            }
++        }
++        if !bad.is_empty() {
++            // Without their text: it could be anything, from a wrong file for example.
++            tracing::warn!("settings lines are ignored: {}", line_list(&bad));
 +        }
 +        buttons
 +    }
@@ -1002,6 +1008,17 @@ index 0000000000000000000000000000000000000000..7c85d2935249f5737c7e112641204efe
 +        };
 +        Some(())
 +    }
++}
++
++/// The first line numbers, and how many more there are.
++fn line_list(lines: &[usize]) -> String {
++    const MAX: usize = 10;
++    let first: Vec<_> = lines.iter().take(MAX).map(usize::to_string).collect();
++    let mut list = first.join(", ");
++    if lines.len() > MAX {
++        list.push_str(&format!(" and {} more", lines.len() - MAX));
++    }
++    list
 +}
 +
 +fn read(path: &Path) -> io::Result<String> {
@@ -1154,6 +1171,15 @@ index 0000000000000000000000000000000000000000..7c85d2935249f5737c7e112641204efe
 +                ..Default::default()
 +            }
 +        );
++    }
++
++    #[test]
++    fn the_list_of_bad_lines_is_short() {
++        assert_eq!(line_list(&[3]), "3");
++        let lines: Vec<_> = (1..=10).collect();
++        assert_eq!(line_list(&lines), "1, 2, 3, 4, 5, 6, 7, 8, 9, 10");
++        let lines: Vec<_> = (1..=5000).collect();
++        assert_eq!(line_list(&lines), "1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 4990 more");
 +    }
 +
 +    #[test]

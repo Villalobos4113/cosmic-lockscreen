@@ -15,6 +15,9 @@ button is hidden when the list has exactly one user.
 Two helpers of the old layout are now unused, in modules that this
 series does not change, so lib.rs says that this is expected.
 
+The program returns an error when its event loop ends without a login, so
+that status 0 always means a login.
+
 Requests to greetd, PAM messages, session start, menus and dialogs work
 as before.
 
@@ -22,7 +25,7 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_017ww5wsmkVpXzwPYEUwZz1x
 
 diff --git a/src/greeter.rs b/src/greeter.rs
-index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bfe87338bc 100644
+index 8847bcdaacccac37926a4617613413b6453e5215..b4d5f193ca551793b4ad538224b640eb3ac86a88 100644
 --- a/src/greeter.rs
 +++ b/src/greeter.rs
 @@ -28,7 +28,7 @@ use cosmic::iced::{
@@ -57,7 +60,17 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
          #[cfg(feature = "logind")]
          logind_available: crate::logind::is_available(),
          #[cfg(not(feature = "logind"))]
-@@ -327,6 +333,7 @@ pub struct Flags {
+@@ -317,7 +323,8 @@ pub fn main() -> Result<(), Box<dyn Error>> {
+ 
+     cosmic::app::run::<App>(settings, flags)?;
+ 
+-    Ok(())
++    // A login ends the process in `Message::Exit`. Here the event loop has ended without one.
++    Err("the login screen ended without a login".into())
+ }
+ 
+ #[derive(Clone)]
+@@ -327,6 +334,7 @@ pub struct Flags {
      sessions: HashMap<String, (Vec<String>, Vec<String>)>,
      greeter_config: CosmicGreeterConfig,
      greeter_config_handler: Option<cosmic_config::Config>,
@@ -65,7 +78,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
      logind_available: bool,
  }
  
-@@ -499,45 +506,7 @@ impl App {
+@@ -499,45 +507,7 @@ impl App {
      }
  
      fn menu(&self, id: SurfaceId) -> Element<'_, Message> {
@@ -112,7 +125,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
              //TODO: move code for custom dropdowns to libcosmic
              fn menu_checklist<'a>(
                  label: impl Into<std::borrow::Cow<'a, str>> + 'a,
-@@ -560,6 +529,8 @@ impl App {
+@@ -560,6 +530,8 @@ impl App {
                          widget::space::horizontal().width(Length::Fixed(8.0)).into(),
                          widget::text(label)
                              .align_x(iced::alignment::Horizontal::Left)
@@ -121,7 +134,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
                              .into(),
                      ])
                      .on_press(message),
-@@ -605,26 +576,20 @@ impl App {
+@@ -605,26 +577,20 @@ impl App {
                  }
              };
  
@@ -162,7 +175,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
              if matches!(self.dropdown_opt, Some(Dropdown::Keyboard)) {
                  let mut items = Vec::with_capacity(self.common.active_layouts.len());
                  for (i, layout) in self.common.active_layouts.iter().enumerate() {
-@@ -634,15 +599,15 @@ impl App {
+@@ -634,15 +600,15 @@ impl App {
                          Message::KeyboardLayout(i),
                      ));
                  }
@@ -185,7 +198,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
              if matches!(self.dropdown_opt, Some(Dropdown::User)) {
                  let mut items = Vec::with_capacity(self.usernames.len());
                  for (name, full_name) in self.usernames.iter() {
-@@ -674,15 +639,15 @@ impl App {
+@@ -674,15 +640,15 @@ impl App {
                      dropdown_menu(items)
                  };
  
@@ -208,7 +221,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
              if matches!(self.dropdown_opt, Some(Dropdown::Session)) {
                  let mut items = Vec::with_capacity(self.session_names.len());
                  for session_name in self.session_names.iter() {
-@@ -692,19 +657,16 @@ impl App {
+@@ -692,19 +658,16 @@ impl App {
                          Message::Session(session_name.clone()),
                      ));
                  }
@@ -235,7 +248,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
              if matches!(self.dropdown_opt, Some(Dropdown::Accessibility)) {
                  let mut items = Vec::new();
                  items.push(menu_checklist(
-@@ -727,99 +689,69 @@ impl App {
+@@ -727,99 +690,69 @@ impl App {
                      self.accessibility.invert_colors,
                      Message::InvertColors(!self.accessibility.invert_colors),
                  ));
@@ -389,7 +402,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
                  }
                  SocketState::Open => {
                      for (user_data, user_icon) in self
-@@ -830,156 +762,73 @@ impl App {
+@@ -830,156 +763,73 @@ impl App {
                      {
                          if !self.entering_name && user_data.name == self.selected_username.username
                          {
@@ -580,7 +593,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
                  if self.entering_name {
                      iced::id::Id::new("entering_name")
                  } else {
-@@ -988,43 +837,26 @@ impl App {
+@@ -988,43 +838,26 @@ impl App {
              )
          };
  
@@ -644,7 +657,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
  
          // TODO make these opaque?
          let popover = widget::popover(menu).modal(true);
-@@ -1335,33 +1167,31 @@ impl cosmic::Application for App {
+@@ -1335,33 +1168,31 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))
                              .unwrap_or((1920, 1080));
@@ -691,7 +704,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bf
                                  z: 10,
                                  steal_keyboard_focus: true,
                                  gravity: Gravity::BottomRight,
-@@ -1974,20 +1804,33 @@ impl cosmic::Application for App {
+@@ -1974,20 +1805,33 @@ impl cosmic::Application for App {
                  }
              },
              Message::RepositionMenu(id, size) => {
@@ -751,10 +764,10 @@ index ec7ee5b94ea5e2f7f80fdcde87918fc7060d3ddc..f32c98a4fa098b172dbf9b57474851d2
 +#[expect(dead_code, reason = "the login screen no longer uses `date_time_widget`")]
  mod time;
 diff --git a/src/settings.rs b/src/settings.rs
-index 7c85d2935249f5737c7e112641204efec6c88769..dbbbc5819dde6cbc30863b7514d378bbc1f33891 100644
+index b113e8d07d5ef493d7f58788e47c7624663fc854..4a341639b1da0f43042e454bcf06d0496726d255 100644
 --- a/src/settings.rs
 +++ b/src/settings.rs
-@@ -119,6 +119,14 @@ impl Buttons {
+@@ -125,6 +125,14 @@ impl Buttons {
          };
          Some(())
      }
@@ -763,13 +776,13 @@ index 7c85d2935249f5737c7e112641204efec6c88769..dbbbc5819dde6cbc30863b7514d378bb
 +        match self.users {
 +            UsersButton::Auto => user_count != 1,
 +            UsersButton::On => true,
-+            UsersButton::Off => false,
++            UsersButton::Off => user_count == 0,
 +        }
 +    }
  }
  
- fn read(path: &Path) -> io::Result<String> {
-@@ -278,6 +286,14 @@ mod tests {
+ /// The first line numbers, and how many more there are.
+@@ -304,6 +312,14 @@ mod tests {
          assert!(Buttons::parse("layout = off\nlayout = on\nlayout = maybe").layout);
      }
  
@@ -778,7 +791,7 @@ index 7c85d2935249f5737c7e112641204efec6c88769..dbbbc5819dde6cbc30863b7514d378bb
 +        let show = |text| [0, 1, 2].map(|n| Buttons::parse(text).show_users(n));
 +        assert_eq!(show("users = auto"), [true, false, true]);
 +        assert_eq!(show("users = on"), [true; 3]);
-+        assert_eq!(show("users = off"), [false; 3]);
++        assert_eq!(show("users = off"), [true, false, false]);
 +    }
 +
      #[test]
