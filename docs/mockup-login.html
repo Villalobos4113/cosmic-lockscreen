@@ -53,6 +53,8 @@ legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
   display: flex; align-items: center; min-height: 44px; min-width: 44px; padding: 6px 14px; font-size: 15px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--card);
 }
+.opts input[type=checkbox]:checked + span::before { content: "\2713"; margin-right: 6px; }
+.sets { margin-top: 8px; }
 .opts input:checked + span { background: var(--pick); border-color: var(--pick); color: var(--pick-ink); }
 .opts input:focus-visible + span { outline: 3px solid var(--pick); outline-offset: 2px; }
 
@@ -62,6 +64,7 @@ tbody th { font-weight: 400; }
 tr.group th { padding-top: 22px; font-weight: 700; font-size: 15px; }
 .sw { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 1px solid var(--soft); border-radius: 3px; }
 li { margin-bottom: 8px; max-width: 75ch; }
+li ul { margin-top: 8px; padding-left: 20px; }
 .box { background: var(--warn); padding: 12px 14px; border-radius: 8px; max-width: none; }
 
 @media (max-width: 700px) {
@@ -91,7 +94,7 @@ li { margin-bottom: 8px; max-width: 75ch; }
 body.locked { overflow: hidden; }
 
 /* ---------- The mock screen. Every --t-* value comes from TOKENS below. ----------
-   Only what iced can draw: fills, linear gradients, radius, borders, icons, text. */
+   Only what iced can draw: fills, linear gradients, radius, borders, icons, text. One exception: the blur, see .blur. */
 #screen {
   position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; user-select: none; -webkit-user-select: none;
   font-family: "Open Sans", "Noto Sans", system-ui, sans-serif; font-size: var(--t-body-size); line-height: var(--t-body-line);
@@ -122,10 +125,12 @@ body.locked { overflow: hidden; }
 #slot { min-height: var(--t-pill-h); }
 #pill, #username {
   width: var(--t-pill-w); height: var(--t-pill-h); padding: 0 var(--t-pill-pad); display: flex; align-items: center; gap: 8px;
-  background: var(--t-pill-fill); border: var(--t-pill-bw) solid var(--t-pill-border); border-radius: calc(var(--t-pill-h) / 2);
+  background: var(--t-pill-fill); border-radius: calc(var(--t-pill-h) / 2);
 }
-#username { padding: 0 var(--t-user-pad); }
-#pill > .box32 { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 16px; margin: 0 calc(0px - var(--t-pill-bw)); }
+#pill.witheye { padding-right: var(--t-eye-pad); }
+/* The one thing here that iced does not draw: a simulation of the blur that cosmic-comp may add behind the field. */
+.blur #pill, .blur #username { -webkit-backdrop-filter: blur(var(--t-blur)); backdrop-filter: blur(var(--t-blur)); }
+#pill > .box32 { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 16px; }
 #pill > button.box32:hover { background: var(--t-btn-hover); }
 .field { flex: 1; min-width: 0; height: var(--t-field-line); line-height: var(--t-field-line); overflow: hidden; white-space: pre; text-align: left; display: flex; }
 .field .placeholder { color: var(--t-placeholder); }
@@ -146,9 +151,8 @@ body.locked { overflow: hidden; }
 #screen .row button { display: flex; align-items: center; justify-content: center; height: var(--t-btn); min-width: var(--t-btn); max-width: var(--t-btn-max); padding: var(--t-btn-pad); border-radius: calc(var(--t-btn) / 2); background: var(--t-btn-fill); }
 #screen .row button:hover { background: var(--t-btn-hover); }
 #layoutname { line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tiptext { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 1px); padding: 8px; white-space: nowrap; background: var(--t-tip-fill); border-radius: 19px; }
-#right > .tip:last-child > .tiptext { left: auto; right: 0; transform: none; }
-@media (hover: hover) { .tip:hover > .tiptext { display: block; } }
+.tiptext { visibility: hidden; position: absolute; left: 0; bottom: calc(100% + 1px); padding: 8px; white-space: nowrap; background: var(--t-tip-fill); border-radius: 19px; }
+@media (hover: hover) { .tip:hover > .tiptext { visibility: visible; } }
 #menu {
   position: absolute; z-index: 2; bottom: calc(var(--t-edge) + var(--t-btn) + var(--t-menu-gap)); width: var(--t-menu-w); padding: 1px;
   background: var(--t-menu-fill); color: var(--t-menu-text); border-radius: var(--t-menu-radius);
@@ -190,7 +194,8 @@ body.locked { overflow: hidden; }
 <body>
 <main>
   <h1>Cosmic Lockscreen: login screen mockup</h1>
-  <p class="soft">A proposal, not approved yet. It gives the COSMIC login screen the look of the approved lock screen (<code>docs/mockup.html</code>). It is drawn at real logical pixels and scaled to fit. The buttons in the mock screen work. The users, wallpapers and avatars are invented.</p>
+  <p class="soft">The design of the COSMIC login screen: the look of the lock screen (<code>docs/mockup.html</code>), with the buttons left and right. It is drawn at real logical pixels and scaled to fit. The buttons in the mock screen work. The users, wallpapers and avatars are invented.</p>
+  <p class="box"><b>Approved, except two proposed changes that wait for approval:</b> the new password and user name field, and the settings that show or hide each bottom button. No code is written for this screen yet.</p>
 
   <div id="work">
     <div id="stagewrap">
@@ -202,7 +207,8 @@ body.locked { overflow: hidden; }
   </div>
 
   <h2>What is new</h2>
-  <p class="soft">Only what differs from the lock screen, in logical pixels. The drawing reads these same values. Everything else, light text on light wallpapers included, is as in the lock screen mockup (<code>docs/mockup.html</code>). Theme colours are those of the default dark theme and follow the user's theme.</p>
+  <p class="soft">What differs from the lock screen, and the proposed field, in logical pixels. The drawing reads these same values. Everything else, light text on light wallpapers included, is as in the lock screen mockup (<code>docs/mockup.html</code>). Theme colours are those of the default dark theme and follow the user's theme.</p>
+  <p class="box"><b>The proposed field is hard to read on light wallpapers.</b> Measured from rendered pixels, on all four screens: with one status line or none, the placeholder and the typed text are about 2:1 on the light wallpaper and 1.84 on plain white; the target is 4.5. With many PAM messages the field is higher up, where the gradient is weaker, and the placeholder falls to 1.63 and 1.48. On the dark wallpaper it is at least 5.3. The lock screen mockup describes an alternative with dark text; here its text would be at least 6.78 everywhere.</p>
   <table id="tokens">
     <thead><tr><th>Value</th><th>Setting</th><th>libcosmic hook</th></tr></thead>
     <tbody></tbody>
@@ -212,17 +218,34 @@ body.locked { overflow: hidden; }
   <ul>
     <li><b>Status text grows upwards.</b> The text ends 65 px above the bottom, over the buttons, and the block above it moves up. So it cannot touch the buttons, however long it is. With no text or one line, everything sits where the lock screen has it. With two or more lines the block is higher than on the lock screen. On 1280 x 720 there is room for 9 lines under a one-line name; more would reach the clock.</li>
     <li><b>While checking.</b> The login screen removes the field, unlike the lock screen. Put the lock screen's empty 40 px slot there, also when no prompt has arrived yet.</li>
+    <li><b>Field widget.</b> <code>secure_input</code> has both icons built in. Use <code>text_input</code> with <code>.password()</code> while the text is hidden, and add <code>.trailing_icon(..)</code>, the same button that <code>secure_input</code> builds, only when the eye must show. Masking, <code>on_input</code>, <code>on_submit</code> and the id work the same. This was read in the source of libcosmic; it is not compiled or run yet.</li>
+    <li><b>The eye comes and goes.</b> Focus and cursor belong to the field, which is found again by its id, so they stay when the icon is added or removed. The height does change: 32 px of icon against 19.6 px of text. The two paddings in the table keep it at 40 px and keep the text in place.</li>
+    <li><b>Which prompts have an eye.</b> Upstream shows the eye for visible prompts too, such as a one-time code. This design does not. The prompt's <code>secret</code> flag is also what the eye button flips, so the patch must remember separately what PAM asked for.</li>
+    <li><b>Shown stays shown.</b> As upstream, if someone shows the password and then deletes it all, the next text is still shown. The eye is then gone until the first character is typed.</li>
+    <li><b>Placeholder.</b> "Enter Password" replaces only the prompt "Password", with or without a colon and spaces around it. Everything else is PAM's own text, so other languages and other questions are never hidden.</li>
+    <li><b>Blur.</b> The blur here is a simulation in the browser. On a computer the patch only marks the field, and cosmic-comp may blur what is behind it. This is not confirmed on a real screen, so the fill is the same with and without it. The marked shape has corners of 16 px, fixed in <code>src/common.rs</code>, and the field has 20 px. With no ring to hide them, small blurred corners may show; fixing that means changing that file, which both screens use.</li>
+    <li><b>User button: a lockout risk.</b> Hiding it also hides "Enter name manually...", so someone who is not in the list cannot log in, and with several users nobody can switch. Proposal: one setting with three values. <i>Automatic</i> (default) hides it only when the list has exactly one user, <i>always</i> shows it, <i>off</i> hides it. With an empty list automatic must show it, or nobody can log in. Computers with accounts that are not listed need <i>always</i>.</li>
+    <li><b>Buttons that are off.</b> They are not added to their row, so there is no gap. The names of the settings and where they are stored are open; these are proposals. If the settings cannot be read, use the defaults.</li>
+    <li><b>What is lost when a button is off.</b> The login screen runs cosmic-comp with one program, and in that mode cosmic-comp loads no keyboard shortcuts. So nothing in this list has a COSMIC shortcut here. This was read in the source, not tried.
+      <ul>
+        <li>User: choosing another user and entering a name.</li>
+        <li>Session: choosing a session. The last one of that user is used, or the first in the list.</li>
+        <li>Accessibility: turning on the screen reader, the magnifier, high contrast or inverted colours before login.</li>
+        <li>On-screen keyboard: opening it. Without a physical keyboard nobody can log in.</li>
+        <li>Keyboard layout: seeing the current layout and picking one. Super + Space does not work here. If the user's keyboard settings have their own key to switch layouts, it may work; that is not known.</li>
+        <li>Suspend, Restart, Shut down: doing it from the screen. The computer's power button is handled by the system, not by this screen.</li>
+      </ul></li>
     <li><b>Long names.</b> The big name wraps and needs <code>.center()</code>. Menu rows are 36 px high with room for one line, so their text needs <code>Ellipsize::End</code> and <code>Length::Fill</code>. Upstream sets neither.</li>
     <li><b>Menu positions.</b> <code>popover::Position::Top</code> centres the popup on its button and keeps it inside the surface. Transparent padding inside the popup moves the visible menu; the table has the values.</li>
-    <li><b>What still covers something.</b> On 1280 x 720 a dialog covers part of the avatar. On 1080 x 1920 the tooltip of the on-screen keyboard button covers the end of a long status line. With all buttons in one row, the user menu can cover the end of the field on 1080 x 1920, and the user and accessibility menus the end of a long name on 1080 x 1920 or 1280 x 720. Their tooltips can also cover the field or a status line there. With the buttons left and right, no menu covers anything.</li>
+    <li><b>What still covers something.</b> On 1280 x 720 a dialog covers part of the avatar. On 1080 x 1920, when the on-screen keyboard button is on, its tooltip can cover the end of a long status line. No menu covers anything, with any mix of buttons.</li>
     <li><b>Tooltips.</b> Put each tooltip inside its popover, as the lock screen patch does for the layout button, so that an open menu replaces it.</li>
     <li><b>Accessibility menu.</b> This menu stays open after a choice, as upstream.</li>
     <li><b>Menus and dialogs.</b> As upstream, an open menu is hidden while a dialog is open and is back after Cancel.</li>
     <li><b>Dialogs.</b> They stay stock and are centred on the surface. Nothing dims the screen behind them. libcosmic also draws a soft shadow, which is left out here. The line break in the text comes from upstream's translation file.</li>
-    <li><b>Enter user name.</b> The plain <code>text_input</code> needs the lock screen's field style and the blur rectangle. As upstream, Caps Lock and PAM messages are not shown there. For a name that is not in the list, upstream shows no avatar and no name afterwards either.</li>
+    <li><b>Enter user name.</b> The plain <code>text_input</code> gets the same field style, without an eye, and the blur rectangle. Its placeholder stays "Username:". As upstream, Caps Lock and PAM messages are not shown there. For a name that is not in the list, upstream shows no avatar and no name afterwards either.</li>
     <li><b>Surface size.</b> The greeter also places its surface in <code>RepositionMenu</code>, which only moves it. With a full-screen surface that path must resize it too.</li>
     <li><b>Wallpaper.</b> Unlike the lock screen, the greeter draws it itself, in a surface under the menu.</li>
-    <li><b>Without logind.</b> Suspend, restart and shut down are not shown, as upstream. The other buttons move to the right edge.</li>
+    <li><b>Without logind.</b> Suspend, restart and shut down are not shown, as upstream. The buttons that are left move to the right edge.</li>
     <li><b>Connection messages.</b> Upstream shows a plain text such as "Opening GREETD_SOCK" in place of user and field. It goes in the field's slot. It is not drawn here.</li>
   </ul>
 </main>
@@ -285,7 +308,6 @@ body.locked { overflow: hidden; }
     <div id="name" data-t="Name"></div>
     <div id="slot">
       <div id="pill">
-        <span class="box32"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M4.500 7V5a3.500 3.500 0 0 1 7 0v2H13v7.500H3V7zM6.300 7h3.400V5a1.700 1.700 0 0 0-3.400 0z"/></svg></span>
         <span class="field" id="field"><i class="caret"></i><span id="value" data-t="Password field"></span></span>
         <button class="box32" id="eye" type="button">
           <svg class="ic" id="eyeopen" viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M8 3C4.300 3 1.300 5 0 8c1.300 3 4.300 5 8 5s6.700-2 8-5c-1.300-3-4.300-5-8-5zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 1.800a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400z"/></svg>
@@ -355,12 +377,7 @@ const TOKENS = [
   ['name-line', 30],
   ['pill-w', 280],
   ['pill-h', 40],
-  ['pill-pad', 8],
-  ['pill-fill', [0, 0, 0, 0.45]],
-  ['pill-bw', 1],
-  ['pill-border', [255, 255, 255, 0.5]],
   ['field-line', 20],
-  ['placeholder', [222, 222, 222, 1]],
   ['error', [255, 196, 189, 1]],
   ['spin', 16],
   ['spin-gap', 8],
@@ -383,17 +400,20 @@ const TOKENS = [
   ['top-gradient', { stops: [[0, 0.29], [0.2, 0.275], [0.54, 0.215], [0.7, 0.13], [0.85, 0.045], [1, 0]] }],
   ['bottom-h', 480],
   ['bottom-gradient', { stops: [[0, 0], [0.15, 0.035], [0.35, 0.14], [0.6, 0.285], [0.72, 0.335], [1, 0.36]] }],
+  ['Password and user name field (proposed, also for the lock screen)'],
+  ['pill-fill', [255, 255, 255, 0.25], 'Fill, no border', 'Appearance.background, border_width 0. The same with and without blur'],
+  ['placeholder', W, 'Placeholder', 'Appearance.placeholder_color; "Enter Password", "Username:" or the PAM prompt'],
+  ['pill-pad', 16, 'Padding, left; and right without the eye', 'padding([10.2, 16.0]), so that the height is still 40'],
+  ['eye-pad', 8, 'Padding, right, with the eye', 'padding: top 4, right 8, bottom 4, left 16'],
+  ['blur', 16, 'Blur, simulated in this page', 'a guess: cosmic-comp takes the strength from the theme'],
   ['Status text'],
   ['bottom-pad', 65, 'Space under the status text', 'column padding; the lock screen has 44. 1 px above the buttons'],
   ['lines-h', 21, 'Room kept for status text', 'space in the status row; the lock screen has 42. The sum is the same'],
   ['msg-w', 528, 'Widest name, error or PAM text', 'column max_width; the lock screen has 560. Leaves 12 px to the menus on a 1080 px wide screen'],
   ['info-gap', 4, 'Space above each PAM info message', 'column spacing as upstream, plus padding on top. Text colour as the other lines'],
-  ['User name field'],
-  ['user-pad', 16, 'Padding, left and right', 'text_input(..).padding([10, 16]); no icons. Size, fill and border as the password pill'],
   ['Menus'],
   ['menu-side', 24, 'Space to the screen edge', 'left and right padding inside the popup. User, session and accessibility menus all start at the left edge'],
   ['layout-side', 160, 'Layout menu: padding on its left', 'moves it to 24 px from the right edge, as on the lock screen'],
-  ['row-side', 224, 'All in one row: padding on the left', 'the first three menus then start at the left edge of their button'],
   ['users-h', 216, '6 or more users: scroll area', 'DEFAULT_MENU_ITEM_HEIGHT * 6, as upstream'],
   ['bar-w', 8, 'Scroll bar width', 'stock widget::scrollable, colours from the theme'],
   ['bar-rail', [39, 39, 39, 0.7]],
@@ -427,7 +447,10 @@ const PLACES = [
   ['Buttons'],
   ['Bottom left', 'User, Session, Accessibility', '24 px from both edges. Size, gap and colours as on the lock screen'],
   ['Bottom right', 'On-screen keyboard, Keyboard layout, Suspend, Restart, Shut down', 'the last two are new; same style'],
-  ['All in one row', 'the left group, then the right group', 'only to compare'],
+  ['Button settings (proposed)'],
+  ['User', 'automatic (default), always, off', 'automatic: hidden only when the list has exactly one user'],
+  ['Session, Suspend, Restart, Shut down', 'on (default), off', 'push(..) on the row only when on; the row spacing leaves no gap'],
+  ['Accessibility, On-screen keyboard, Keyboard layout', 'off (default), on', 'the same'],
 ];
 
 const rgba = c => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3]})`;
@@ -462,20 +485,23 @@ for (const [key, v, label, hook] of TOKENS) {
 
 /* ---------- State, with the same fields as upstream's App ---------- */
 const PW = 'Password: ';
+/* Only the plain English prompt gets our own words. Everything else is PAM's text. */
+const placeholder = prompt => /^Password:?$/.test(prompt.trim()) ? 'Enter Password' : prompt;
 const EXPIRE = 'Warning: your password will expire in 5 days. Change it soon, or ask the administrator of this computer for help.';
 const LOCKED = ['The account is locked due to 3 failed logins.', '(10 minutes left to unlock)'];
 /* The keys of menus and dialogs are also the names of their buttons. */
 const STATES = {
-  idle: ['Idle', { prompt: [PW, true, ''] }, 'The field shows the real PAM prompt. Only the buttons differ from the lock screen.'],
+  idle: ['Idle', { prompt: [PW, true, ''] }, 'PAM asks "Password: ", so the field says "Enter Password". The eye button appears once something is typed.'],
   typing: ['Typing', { prompt: [PW, true, 'example-1234'] }, 'Press the eye button in the field to show or hide the text.'],
   checking: ['Checking', { authenticating: true }, 'As upstream, the field is gone while checking. Its space is kept, so nothing moves.'],
   wrong: ['Wrong password', { prompt: [PW, true, ''], error: true }, 'PAM has asked again, so the field is empty.'],
   caps: ['Caps Lock', { prompt: [PW, true, ''], caps: true }, 'The warning is the first status line.'],
   capswrong: ['Caps Lock + wrong password', { prompt: [PW, true, ''], caps: true, error: true }, 'Two lines: everything above them moves up by one line, so the text stays clear of the buttons.'],
-  twofa: ['2FA prompt', { prompt: ['Verification code: ', true, ''] }, 'Example. The text comes from the PAM module in use.'],
+  twofa: ['2FA prompt', { prompt: ['Verification code: ', true, ''] }, 'Example. Any prompt other than "Password" is shown as the PAM module sent it.'],
+  code: ['Visible code', { prompt: ['One-time code: ', false, '123 456'] }, 'Example. The module asks for text that may be seen, so there is nothing to hide and no eye button.'],
   info: ['PAM info message', { prompt: [PW, true, ''], infos: [EXPIRE] }, 'Example of a long message. The field stays usable.'],
   infos: ['PAM messages + Caps Lock + error', { prompt: [PW, true, ''], caps: true, error: true, infos: [...LOCKED, EXPIRE] }, 'The worst case: Caps Lock, the error, then three PAM messages.'],
-  user: ['User menu', { menu: 'user' }, 'With 6 or more users the list scrolls, with a line above "Enter name manually...".'],
+  user: ['User menu', { menu: 'user' }, 'The listed users, then "Enter name manually...". With 6 or more users the list scrolls, with a line above "Enter name manually...".'],
   session: ['Session menu', { menu: 'session' }, 'The sessions installed on the computer. The chosen one has the check mark.'],
   access: ['Accessibility menu', { menu: 'access' }, 'Active options have a check mark. As upstream, this menu stays open after a choice.'],
   layout: ['Layout menu', { menu: 'layout' }, 'As on the lock screen, 24 px from the right edge.'],
@@ -501,18 +527,40 @@ const DIALOGS = {
   shutdown: ['Shut down now?', 'The system will shut down automatically', 'Shut down', 'shut down'],
 };
 const FACES = [['#e0a458', '#2f5d62'], ['#7fa7c9', '#6b3f4d'], ['#a9bf8a', '#3d4a73'], ['#c79bb5', '#3b5b45']];
+/* The settings and their defaults. The user button has three values, see CONTROLS. */
+const BUTTONS = [
+  ['session', 'Session', 'on'], ['access', 'Accessibility', 'off'],
+  ['osk', 'On-screen keyboard', 'off'], ['layout', 'Keyboard layout', 'off'], ['suspend', 'Suspend', 'on'], ['restart', 'Restart', 'on'], ['shutdown', 'Shut down', 'on'],
+];
 const SCREENS = { laptop: ['Laptop 1920 x 1200', 1920, 1200], large: ['Large 2560 x 1440', 2560, 1440], portrait: ['Portrait 1080 x 1920', 1080, 1920], small: ['Small 1280 x 720', 1280, 720] };
 const CONTROLS = [
   ['state', 'State', Object.entries(STATES).map(([k, v]) => [k, v[0]])],
   ['screen', 'Screen', Object.entries(SCREENS).map(([k, v]) => [k, v[0]])],
-  ['buttons', 'Bottom buttons', [['split', 'Left and right'], ['row', 'All in one row']]],
-  ['users', 'Users', [['several', 'Several (8)'], ['one', 'One']]],
+  ['btn-user', 'User button (proposed setting)', [['auto', 'Automatic'], ['always', 'Always'], ['off', 'Off']]],
+  ['users', 'Users', [['one', 'One'], ['several', 'Several (8)']]],
   ['names', 'Names', [['normal', 'Normal'], ['long', 'Long']]],
   ['wall', 'Wallpaper', [['dark', 'Dark'], ['light', 'Light']]],
+  ['blur', 'Field background (the blur is simulated)', [['yes', 'Frosted with blur'], ['no', 'Same without blur']]],
   ['avatar', 'Avatar', [['yes', 'Picture'], ['no', 'None']]],
   ['battery', 'Battery', [['yes', 'Shown'], ['no', 'None']]],
   ['clock', 'Clock', [['24', '24 h'], ['12', '12 h']]],
 ];
+/* The button settings are controls of this page. The mock screen has no such controls. */
+function buttonSettings() {
+  const f = document.createElement('fieldset'), l = document.createElement('legend'), d = document.createElement('div'), sets = document.createElement('div');
+  f.className = 'wide'; d.className = 'opts'; sets.className = 'opts sets';
+  l.textContent = 'Bottom buttons (proposed settings)';
+  for (const [k, text, def] of BUTTONS) {
+    const lab = document.createElement('label'), inp = document.createElement('input'), s = document.createElement('span');
+    inp.type = 'checkbox'; inp.name = 'btn-' + k; inp.checked = def === 'on'; ui[inp.name] = def; s.textContent = text;
+    lab.append(inp, s); d.append(lab);
+  }
+  for (const [text, value] of [['Defaults', null], ['All on', 'on'], ['All off', 'off']]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = text; b.onclick = () => allButtons(value); sets.append(b);
+  }
+  f.append(l, d, sets); $('controls').append(f);
+}
 const ui = {};
 for (const [name, title, opts] of CONTROLS) {
   ui[name] = opts[0][0];
@@ -525,6 +573,7 @@ for (const [name, title, opts] of CONTROLS) {
     lab.append(inp, s); d.append(lab);
   });
   $('controls').append(f);
+  if (name === 'screen') buttonSettings();
 }
 
 let app, base, note = '', osk = false, user = 0, session = 0, layout = 0, started = 0;
@@ -533,6 +582,8 @@ function load(state) {
   const s = STATES[state][1];
   base = s.menu || s.dialog ? 'idle' : state;
   app = { prompt: null, error: false, caps: false, authenticating: false, entering: false, infos: [], menu: null, dialog: null, ...STATES[base][1] };
+  if (app.prompt) app.prompt = [...app.prompt];
+  app.hideable = !!app.prompt && app.prompt[1];
   app.menu = s.menu || null;
   osk = false; note = '';
   openDialog(s.dialog || null);
@@ -540,7 +591,12 @@ function load(state) {
 function openDialog(d) { app.dialog = d; started = performance.now(); }
 function check(name, value) {
   ui[name] = value;
-  document.querySelector(`input[name=${name}][value="${value}"]`).checked = true;
+  for (const i of document.querySelectorAll(`input[name="${name}"]`)) i.checked = i.type === 'checkbox' ? value === 'on' : i.value === value;
+}
+function allButtons(value) {
+  for (const [k, , def] of BUTTONS) check('btn-' + k, value || def);
+  check('btn-user', { on: 'always', off: 'off' }[value] || 'auto');
+  render();
 }
 function pick(name, value) {
   check(name, value);
@@ -582,9 +638,16 @@ function placeMenu() {
   if (!app.menu) return;
   const tip = $(app.menu + 'btn').parentElement, middle = tip.parentElement.offsetLeft + tip.offsetLeft + tip.offsetWidth / 2;
   const right = T['menu-side'];
-  const left = app.menu === 'layout' ? T['layout-side'] : ui.buttons === 'row' ? T['row-side'] : T['menu-side'];
+  const left = app.menu === 'layout' ? T['layout-side'] : T['menu-side'];
   const w = left + T['menu-w'] + right;
   $('menu').style.left = Math.round(Math.min(Math.max(middle - w / 2, 0), SCREENS[ui.screen][1] - w)) + left + 'px';
+}
+/* The same rule for tooltips. */
+function placeTips() {
+  for (const t of screen_.querySelectorAll('.tiptext')) {
+    const tip = t.parentElement, x = tip.parentElement.offsetLeft + tip.offsetLeft, w = t.offsetWidth + 1;
+    t.style.left = Math.min(Math.max(x + (tip.offsetWidth - w) / 2, 0), SCREENS[ui.screen][1] - w) - x + 'px';
+  }
 }
 function countdown() {
   if (!app.dialog) return;
@@ -609,14 +672,17 @@ function render() {
   show('face', ui.avatar === 'yes'); show('noface', ui.avatar === 'no');
   [$('faceback'), $('shirt')].forEach((e, i) => e.setAttribute('fill', FACES[user % FACES.length][i]));
 
+  screen_.classList.toggle('blur', ui.blur === 'yes');
   show('username', app.entering);
   show('pill', !!app.prompt);
   if (app.prompt) {
     const [text, secret, value] = app.prompt;
-    $('value').textContent = value ? (secret ? '\u2022'.repeat(value.length) : value) : text;
+    $('value').textContent = value ? (secret ? '\u2022'.repeat(value.length) : value) : placeholder(text);
     $('value').className = value ? '' : 'placeholder';
     $('field').style.flexDirection = value ? 'row-reverse' : 'row';
     $('field').style.justifyContent = value ? 'flex-end' : 'flex-start';
+    const eye = app.hideable && !!value;
+    $('pill').classList.toggle('witheye', eye); show('eye', eye);
     show('eyeopen', secret); show('eyeshut', !secret);
     $('eye').setAttribute('aria-label', secret ? 'Show password' : 'Hide password');
   }
@@ -627,9 +693,15 @@ function render() {
     s.textContent = t; s.dataset.t = 'PAM info'; d.append(s); return d;
   }));
 
-  /* One row: the left group moves in front of the right group. */
-  const three = ['user', 'session', 'access'].map(k => $(k + 'btn').parentElement);
-  if (ui.buttons === 'row') $('right').prepend(...three); else $('left').append(...three);
+  /* A button that is off is not drawn at all. If a state cannot be reached without it, it is lent to that state and the caption says so. */
+  const needed = [app.menu, app.dialog, app.entering && 'user'], lent = [];
+  const auto = names.length !== 1;
+  for (const [k, text] of [['user', 'User'], ...BUTTONS]) {
+    const set = ui['btn-' + k], on = set === 'on' || set === 'always' || set === 'auto' && auto, lend = !on && needed.includes(k);
+    if (lend) lent.push(text);
+    if (k === 'osk' && !on) osk = false;
+    $(k + 'btn').parentElement.toggleAttribute('hidden', !on && !lend);
+  }
   $('layoutname').textContent = LAYOUTS[ui.names][layout][0];
   for (const t of screen_.querySelectorAll('.tiptext')) t.toggleAttribute('hidden', t.previousElementSibling.id === app.menu + 'btn');
 
@@ -653,10 +725,12 @@ function render() {
   }
 
   const s = STATES[app.dialog || app.menu || base];
-  $('caption').textContent = note || (osk ? 'The on-screen keyboard covers the password field. This limit is accepted. Press a state to close it.' : s[2]);
+  $('caption').textContent = note || (osk ? 'The on-screen keyboard covers the password field. This limit is accepted. Press a state to close it.' : s[2])
+    + lent.map(t => ` With these settings the ${t} button is hidden. It is shown here only because this state needs it.`).join('');
   $('largename').textContent = s[0];
   fit();
   placeMenu();
+  placeTips();
 }
 
 /* ---------- Scale the whole screen to fit ---------- */
@@ -707,7 +781,7 @@ $('osk').append(...Array.from({ length: 5 }, () => {
   row.append(...Array.from({ length: 15 }, () => document.createElement('i')));
   return row;
 }));
-$('controls').onchange = e => pick(e.target.name, e.target.value);
+$('controls').onchange = e => pick(e.target.name, e.target.type === 'checkbox' ? (e.target.checked ? 'on' : 'off') : e.target.value);
 $('controls').onsubmit = e => e.preventDefault();
 $('eye').onclick = () => { app.prompt[1] = !app.prompt[1]; render(); };
 $('oskbtn').onclick = () => { osk = !osk; acted(); };
