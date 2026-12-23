@@ -34,7 +34,7 @@ drop_in="# From cosmic-lockscreen, scripts/login.sh. Undo: sudo $dest/undo
 # With any problem in $dest, this starts greetd as the packaged service does.
 [Service]
 ExecStart=
-ExecStart=/bin/sh -c 'unset PWD; why=\$\$($dest/check 2>&1) && exec greetd --config $dest/greetd.toml; (logger -t cosmic-login \"stock login screen: \$\$why\" &); exec greetd --config $config'
+ExecStart=/bin/sh -c 'unset PWD; why=\$\$($dest/check 2>&1) && [ \"\$\$why\" = ok ] && exec greetd --config $dest/greetd.toml; (logger -t cosmic-login \"stock login screen: \$\${why:-check said nothing}\" &); exec greetd --config $config'
 # The name in the journal, which would be sh.
 SyslogIdentifier=greetd"
 
@@ -133,7 +133,8 @@ check_files() {
     [[ $(<"$1/built-for") == "$version" ]] ||
         die "installed over cosmic-greeter $(<"$1/built-for"), but now it is $version. Build again and run: try"
     # As the service will do it.
-    odd=$("$1/check" 2>&1) || die "$1/check fails:" "$odd"
+    odd=$("$1/check" 2>&1) || odd="it fails: $odd"
+    [[ $odd == ok ]] || die "$1/check does not say ok:" "$odd"
     stock_line=$(version_of "$stock")
     binary_line=$(version_of "$1/cosmic-greeter-macos")
     # The second word is the version. The commits differ.
