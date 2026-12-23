@@ -6,21 +6,26 @@ This is an independent project. It is not affiliated with System76 or Apple.
 
 ## Status
 
-**The patch works on one Pop!_OS 26.04 laptop, installed for one user.** The undo has not been confirmed on a real computer. [INSTALL.md](INSTALL.md) explains how to build it, preview it in a window, install it for one user and undo it. See also [STATE.md](STATE.md).
+Both screens are written and can be previewed in a window. [INSTALL.md](INSTALL.md) explains how to build, preview, install and undo each one.
 
-The approved design is in [docs/mockup.html](docs/mockup.html). It also shows a new password field and button settings that the patch does not have yet.
+- **Lock screen:** an earlier version works on one Pop!_OS 26.04 laptop, installed for one user. Since then it has a new password field and settings for its buttons, tested only on software screens. The undo has not been confirmed on a real computer.
+- **Login screen:** tested only on software screens and in a container, **never on a real computer**. It installs next to the stock one, as a trial that ends with a reboot.
 
-**The login screen is in progress.** It will get the same look. There is only an approved design so far, in [docs/mockup-login.html](docs/mockup-login.html), and no code: the login screen is still the stock one.
+Some buttons are off by default: on-screen keyboard and keyboard layout on both screens, and accessibility on the login screen. You can turn them on in `/etc/cosmic-lockscreen.conf`. [cosmic-lockscreen.conf.example](cosmic-lockscreen.conf.example) has all the settings.
 
-The accessibility button will be off by default on the login screen; it will be possible to turn it on in `/etc/cosmic-lockscreen.conf`.
+The approved designs are [docs/mockup.html](docs/mockup.html) and [docs/mockup-login.html](docs/mockup-login.html). See also [STATE.md](STATE.md).
 
 ### Known limits
 
 - The on-screen keyboard covers the password field. A physical keyboard still works.
 - On screens lower than about 515 logical pixels, the avatar overlaps the clock.
 - If the screen size or scale changes at the very moment of locking, the layout can keep the old size until the next change or lock. Typing the password still unlocks.
-- On light wallpapers, most text is below the usual contrast targets. The mockup has the numbers.
-- Tested on one laptop only. [INSTALL.md](INSTALL.md#what-is-untested) lists what is not confirmed.
+- On light wallpapers, most text is below the usual contrast targets. The mockups have the numbers.
+- Login screen: many long system messages can reach the clock. In a test, 12 long ones did at 1280x720.
+- Login screen: after a burst of many display changes, it can show the old size for some seconds.
+- Login screen: with a wallpaper file above about 9 MB, your picture and theme can be missing. The stock one has the same problem. Seen only in a test.
+- Login screen: if it freezes or stays blank, nothing detects it. The undo from a text console brings the stock one back.
+- The lock screen was tested on one laptop only, and the login screen on none. [INSTALL.md](INSTALL.md#what-is-untested) lists what is not confirmed.
 
 ## How it works
 
@@ -33,7 +38,7 @@ The COSMIC lock screen is part of [cosmic-greeter](https://github.com/pop-os/cos
 ## Goals
 
 - A macOS-style lock screen for COSMIC on Pop!_OS 26.04.
-- The same look for the login screen (in progress).
+- The same look for the login screen.
 
 ## Non-goals
 
@@ -50,6 +55,7 @@ On Ubuntu or Pop!_OS 26.04:
 sudo apt-get install $(grep -v '^#' packages.txt)
 just setup    # clone upstream at the pin and apply patches/
 just build    # release build, in upstream/target/release/
+just build-preview    # the login screen preview, for scripts/preview.sh --login
 ```
 
 If you already have rustup from rustup.rs, leave the `rustup` package out. `just` has no install recipe on purpose: see [INSTALL.md](INSTALL.md). Do not run upstream's `just install`: it replaces your login greeter and lock screen.
