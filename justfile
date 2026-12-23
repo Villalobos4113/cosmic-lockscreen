@@ -22,3 +22,7 @@ export:
 # Release build of upstream/ as it is now
 build:
     just --justfile {{quote(upstream / 'justfile')}} --working-directory {{quote(upstream)}} build-release --locked
+
+# Build the login screen preview, for scripts/preview.sh --login
+build-preview:
+    cd {{quote(upstream)}} && cargo build --release --locked --example preview
