@@ -22,7 +22,7 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_017ww5wsmkVpXzwPYEUwZz1x
 
 diff --git a/src/greeter.rs b/src/greeter.rs
-index 8847bcdaacccac37926a4617613413b6453e5215..8de927af5d470eea73932d2d5cfed00ed68bce08 100644
+index 8847bcdaacccac37926a4617613413b6453e5215..c55713255be3ea7660c248928cf544bfe87338bc 100644
 --- a/src/greeter.rs
 +++ b/src/greeter.rs
 @@ -28,7 +28,7 @@ use cosmic::iced::{
@@ -308,17 +308,7 @@ index 8847bcdaacccac37926a4617613413b6453e5215..8de927af5d470eea73932d2d5cfed00e
 +            }
 +            if buttons.accessibility {
 +                left.push(accessibility_dropdown.into());
-             }
--            let button_row = button_row.padding([16.0, 0.0, 0.0, 0.0]).spacing(8.0);
--
--            widget::container(iced::widget::column![
--                date_time_column,
--                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
--                status_row,
--                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
--                button_row,
--            ])
--            .align_x(Alignment::Start)
++            }
 +
 +            let mut right = Vec::with_capacity(5);
 +            if buttons.on_screen_keyboard {
@@ -330,7 +320,17 @@ index 8847bcdaacccac37926a4617613413b6453e5215..8de927af5d470eea73932d2d5cfed00e
 +            }
 +            if buttons.layout {
 +                right.push(input_button.into());
-+            }
+             }
+-            let button_row = button_row.padding([16.0, 0.0, 0.0, 0.0]).spacing(8.0);
+-
+-            widget::container(iced::widget::column![
+-                date_time_column,
+-                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
+-                status_row,
+-                widget::divider::horizontal::default().width(Length::Fixed(menu_width / 2. - 16.)),
+-                button_row,
+-            ])
+-            .align_x(Alignment::Start)
 +            if self.flags.logind_available && buttons.suspend {
 +                right.push(icon_button(
 +                    "system-suspend-symbolic",
@@ -644,15 +644,6 @@ index 8847bcdaacccac37926a4617613413b6453e5215..8de927af5d470eea73932d2d5cfed00e
  
          // TODO make these opaque?
          let popover = widget::popover(menu).modal(true);
-@@ -1127,7 +959,7 @@ impl App {
-             tracing::error!("failed to set keyboard_config: {err}");
-         }
-     }
--    
-+
-     fn update_user_data(&mut self) -> Task<Message> {
-         let user_data = match self
-             .selected_username
 @@ -1335,33 +1167,31 @@ impl cosmic::Application for App {
                          let unwrapped_size = size
                              .map(|s| (s.0.unwrap_or(1920), s.1.unwrap_or(1080)))

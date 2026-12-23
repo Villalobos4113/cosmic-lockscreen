@@ -1,0 +1,564 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Fernando Villalobos <72525758+Villalobos4113@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 01:33:09 -0600
+Subject: [PATCH] feat(examples): preview the login screen in a window
+
+An example program that runs the login screen with fakes for greetd,
+logind and the greeter daemon, on a socket and a D-Bus daemon of its
+own. It shows the current user's settings and an invented second user.
+Test words in the password field show the other prompts and messages.
+No session is started, and suspend, restart and shut down only print a
+line. If the fakes cannot be started, the login screen is not started.
+
+It refuses to run outside the directories that scripts/preview.sh sets
+up. It is not a part of the cosmic-greeter binary.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017ww5wsmkVpXzwPYEUwZz1x
+
+diff --git a/examples/preview.rs b/examples/preview.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..e0f0af4f212f7368123394a901f2c54a11842977
+--- /dev/null
++++ b/examples/preview.rs
+@@ -0,0 +1,540 @@
++// SPDX-License-Identifier: GPL-3.0-only
++
++//! The login screen with fakes for everything around it, to look at it in a window.
++//!
++//! greetd, logind and the greeter daemon are replaced by code in this file, on a socket and a D-Bus
++//! daemon that only this program uses. `scripts/preview.sh --login` of the cosmic-lockscreen
++//! repository starts it, in a compositor of its own and with copies of the settings. It refuses to
++//! run in any other way, because the login screen would then change the real settings.
++
++use cosmic_greeter_daemon::{BgSource, UserData};
++use greetd_ipc::codec::TokioCodec;
++use greetd_ipc::{AuthMessageType, ErrorType, Request, Response};
++use std::env;
++use std::error::Error;
++use std::fs::{self, DirBuilder};
++use std::io::Write;
++use std::os::unix::ffi::OsStrExt;
++use std::os::unix::fs::DirBuilderExt;
++use std::path::{Path, PathBuf};
++use std::process::{ExitCode, Stdio};
++use std::time::{Duration, Instant};
++use tokio::io::{AsyncBufReadExt, BufReader};
++use tokio::net::{UnixListener, UnixStream};
++use tokio::process::{Child, Command};
++use wayland_client::globals::{GlobalListContents, registry_queue_init};
++use wayland_client::protocol::{wl_output, wl_registry};
++use wayland_client::{Connection, Dispatch, QueueHandle};
++use zbus::names::BusName;
++
++type Result<T> = std::result::Result<T, Box<dyn Error>>;
++
++const USAGE: &str = "This is a part of the login screen preview. Run: scripts/preview.sh --login";
++
++const HELP: &str = "\
++Type one of these words in the password field. Your real password is not needed.
++  password   logs in, which only ends the preview
++  code       asks for a one-time code: 123456
++  info       shows a message, then asks again
++  long       the same with a long message
++  error      shows an error message
++  locked     locks the account for 30 seconds
++  slow       takes 8 seconds, then fails
++Anything else is a wrong password.
++Suspend, restart and shut down only print a line here.";
++
++const PASSWORD: &str = "password";
++const CODE: &str = "123456";
++const LOCK_TIME: Duration = Duration::from_secs(30);
++/// The largest message D-Bus allows is 128 MiB.
++const MAX_REPLY: usize = 120 << 20;
++/// What the system bus allows, if its configuration does not say otherwise.
++const SYSTEM_BUS_LIMIT: usize = 32 << 20;
++
++fn main() -> ExitCode {
++    let mut args = env::args_os().skip(1);
++    let (Some(dir), option, None) = (args.next(), args.next(), args.next()) else {
++        say(USAGE);
++        return ExitCode::from(2);
++    };
++    let one_user = match option.as_deref().map(|x| x.to_str()) {
++        None => false,
++        Some(Some("--one-user")) => true,
++        Some(_) => {
++            say(USAGE);
++            return ExitCode::from(2);
++        }
++    };
++
++    // Both are kept until the end: they run the fakes.
++    let _fakes = match start(Path::new(&dir), one_user) {
++        Ok(fakes) => fakes,
++        Err(err) => {
++            say(&format!("error: {err}. The login screen was not started."));
++            return ExitCode::FAILURE;
++        }
++    };
++    say(HELP);
++
++    // As in main.rs.
++    jxl_image_rs_integration::register_image_decoding_hook();
++    // After a login it ends the process itself, with status 0.
++    match cosmic_greeter::greeter::main() {
++        Ok(()) => say("The login screen stopped without a login."),
++        Err(_) if output_names().is_err() => say("The window was closed."),
++        Err(err) => say(&format!("error: {err}")),
++    }
++    ExitCode::FAILURE
++}
++
++/// Unlike `println!`, this does not panic when the terminal is gone.
++fn say(text: &str) {
++    _ = writeln!(std::io::stdout(), "{text}");
++}
++
++struct Fakes {
++    _bus: zbus::Connection,
++    _daemon: Child,
++    _runtime: tokio::runtime::Runtime,
++}
++
++fn start(dir: &Path, one_user: bool) -> Result<Fakes> {
++    check_isolation(dir)?;
++
++    let dir = dir.join("login");
++    DirBuilder::new().mode(0o700).create(&dir)?;
++    let bus_address = format!("unix:path={}", dbus_escape(&dir.join("bus")));
++    let greetd_socket = dir.join("greetd");
++    // Before anything else: from here on, nothing in this process or its children can find the
++    // real system bus, whatever fails later.
++    // SAFETY: there are no other threads yet.
++    unsafe {
++        env::set_var("DBUS_SYSTEM_BUS_ADDRESS", &bus_address);
++        env::set_var("GREETD_SOCK", &greetd_socket);
++    }
++
++    let user_data = user_data(one_user)?;
++    let runtime = tokio::runtime::Builder::new_multi_thread()
++        .worker_threads(1)
++        .enable_all()
++        .build()?;
++    let (daemon, bus) = runtime.block_on(async {
++        let limit = Duration::from_secs(10);
++        // Not fatal: only the on-screen keyboard needs it.
++        _ = tokio::time::timeout(Duration::from_secs(3), compositor_on_bus()).await;
++        tokio::time::timeout(limit, start_bus(&dir, &bus_address, user_data))
++            .await
++            .map_err(|_| "the preview's own D-Bus daemon does not answer")?
++    })?;
++
++    let greetd = {
++        let _guard = runtime.enter();
++        UnixListener::bind(&greetd_socket)?
++    };
++    runtime.spawn(async move {
++        let mut fake = Greetd::default();
++        while let Ok((stream, _)) = greetd.accept().await {
++            // An error is a closed connection. The greeter opens a new one.
++            _ = fake.serve(stream).await;
++        }
++    });
++    Ok(Fakes {
++        _bus: bus,
++        _daemon: daemon,
++        _runtime: runtime,
++    })
++}
++
++/// The login screen writes settings and talks to the compositor, so both must be the preview's own.
++fn check_isolation(dir: &Path) -> Result<()> {
++    for (var, name) in [
++        ("XDG_RUNTIME_DIR", "run"),
++        ("XDG_CONFIG_HOME", "config"),
++        ("XDG_STATE_HOME", "state"),
++    ] {
++        let own = dir.join(name);
++        if !dir.is_absolute() || env::var_os(var).as_deref() != Some(own.as_os_str()) {
++            return Err(format!("{var} is not the preview's own directory. {USAGE}").into());
++        }
++        if !fs::symlink_metadata(&own)?.is_dir() {
++            return Err(format!("{own:?} is not a directory").into());
++        }
++    }
++    // Relative, so it names a socket in XDG_RUNTIME_DIR.
++    match env::var("WAYLAND_DISPLAY") {
++        Ok(name) if !name.is_empty() && !name.contains('/') => {}
++        _ => return Err("WAYLAND_DISPLAY is not the preview's own compositor".into()),
++    }
++    // Each of these would lead back to the real compositor or the real settings.
++    for var in ["WAYLAND_SOCKET", "FLATPAK_ID", "LIBEI_SOCKET"] {
++        if env::var_os(var).is_some() {
++            return Err(format!("{var} is set").into());
++        }
++    }
++    // Root could write to the real login screen's directory in /run.
++    if pwd::Passwd::current_user().is_none_or(|user| user.uid == 0) {
++        return Err("the preview does not run as root".into());
++    }
++    Ok(())
++}
++
++/// What the greeter daemon would answer: the current user, and an invented second one.
++fn user_data(one_user: bool) -> Result<String> {
++    let user = pwd::Passwd::current_user().ok_or("the current user is not known")?;
++    let mut user = UserData::from(user);
++    user.load_config_as_user();
++    // The wallpapers are listed per screen, and this compositor has a screen of its own.
++    let wallpapers = std::mem::take(&mut user.bg_state.wallpapers);
++    let wallpaper = wallpapers
++        .iter()
++        .find(|(_, source)| matches!(source, BgSource::Path(path) if user.bg_path_data.contains_key(path)));
++    if let Some((_, source)) = wallpaper {
++        user.bg_state.wallpapers = output_names()?
++            .into_iter()
++            .map(|name| (name, source.clone()))
++            .collect();
++    } else {
++        say("Your wallpaper was not found, or is a plain colour. The default one is used.");
++    }
++    // Drops the pictures that are not used now.
++    user.load_wallpapers_as_user();
++
++    let mut users = vec![user];
++    if !one_user {
++        let mut second = users[0].clone();
++        // The real user comes first and is selected.
++        second.uid = second.uid.saturating_add(1);
++        second.name = "sam-example".into();
++        second.full_name = "Sam Example".into();
++        second.icon_opt = None;
++        second.bg_state = Default::default();
++        second.bg_path_data.clear();
++        users.push(second);
++    }
++
++    let mut reply = ron::to_string(&users)?;
++    if reply.len() > MAX_REPLY {
++        say("Your wallpaper file is too large for the preview. The default one is used.");
++        users[0].bg_path_data.clear();
++        reply = ron::to_string(&users)?;
++    } else if reply.len() > SYSTEM_BUS_LIMIT {
++        say(
++            "Your wallpaper file is large. The real login screen may fail to load it, and then your \
++             picture and theme are missing there too.",
++        );
++    }
++    Ok(reply)
++}
++
++struct Outputs(Vec<String>);
++
++impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for Outputs {
++    fn event(
++        _: &mut Self,
++        _: &wl_registry::WlRegistry,
++        _: wl_registry::Event,
++        _: &GlobalListContents,
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++    }
++}
++
++impl Dispatch<wl_output::WlOutput, ()> for Outputs {
++    fn event(
++        outputs: &mut Self,
++        _: &wl_output::WlOutput,
++        event: wl_output::Event,
++        _: &(),
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++        if let wl_output::Event::Name { name } = event {
++            outputs.0.push(name);
++        }
++    }
++}
++
++fn output_names() -> Result<Vec<String>> {
++    let connection = Connection::connect_to_env()?;
++    let (globals, mut queue) = registry_queue_init::<Outputs>(&connection)?;
++    for global in globals.contents().clone_list() {
++        if global.interface == "wl_output" && global.version >= 4 {
++            let handle = queue.handle();
++            globals
++                .registry()
++                .bind::<wl_output::WlOutput, _, _>(global.name, 4, &handle, ());
++        }
++    }
++    let mut outputs = Outputs(Vec::new());
++    queue.roundtrip(&mut outputs)?;
++    Ok(outputs.0)
++}
++
++/// A D-Bus address has its own escapes. The result is also safe in XML.
++fn dbus_escape(path: &Path) -> String {
++    path.as_os_str()
++        .as_bytes()
++        .iter()
++        .map(|&byte| match byte {
++            b'-' | b'_' | b'/' | b'.' | b'0'..=b'9' | b'A'..=b'Z' | b'a'..=b'z' => {
++                char::from(byte).to_string()
++            }
++            _ => format!("%{byte:02x}"),
++        })
++        .collect()
++}
++
++/// Starts a D-Bus daemon and puts the fake services on it. There are no service directories in its
++/// configuration, so it never starts a program.
++async fn start_bus(
++    dir: &Path,
++    address: &str,
++    user_data: String,
++) -> Result<(Child, zbus::Connection)> {
++    let config: PathBuf = dir.join("bus.conf");
++    fs::write(
++        &config,
++        format!(
++            r#"<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
++ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
++<busconfig>
++  <listen>{address}</listen>
++  <auth>EXTERNAL</auth>
++  <policy context="default">
++    <allow send_destination="*" eavesdrop="true"/>
++    <allow eavesdrop="true"/>
++    <allow own="*"/>
++  </policy>
++  <limit name="max_incoming_bytes">1000000000</limit>
++  <limit name="max_outgoing_bytes">1000000000</limit>
++  <limit name="max_message_size">134217728</limit>
++</busconfig>
++"#
++        ),
++    )?;
++    let mut daemon = Command::new("dbus-daemon")
++        .arg("--nofork")
++        .arg("--print-address")
++        .arg(format!("--config-file={}", config.display()))
++        .stdin(Stdio::null())
++        .stdout(Stdio::piped())
++        .kill_on_drop(true)
++        .spawn()
++        .map_err(|err| format!("dbus-daemon cannot be started: {err}"))?;
++    // It prints its address when it is ready, and nothing if it fails.
++    let stdout = daemon.stdout.take().ok_or("dbus-daemon has no output")?;
++    let mut line = String::new();
++    if BufReader::new(stdout).read_line(&mut line).await? == 0 {
++        return Err("the preview's own D-Bus daemon did not start".into());
++    }
++
++    let bus = zbus::connection::Builder::address(address)
++        .serve_at("/org/freedesktop/login1", Logind)
++        .serve_at("/com/system76/CosmicGreeter", GreeterDaemon(user_data))
++        .name("org.freedesktop.login1")
++        .name("com.system76.CosmicGreeter")
++        .build()
++        .await?;
++
++    // Look for the services in the way the login screen does. They must be the ones above.
++    let system = zbus::Connection::system().await?;
++    let names = zbus::fdo::DBusProxy::new(&system).await?;
++    for name in ["org.freedesktop.login1", "com.system76.CosmicGreeter"] {
++        let owner = names.get_name_owner(BusName::try_from(name)?).await?;
++        if bus.unique_name() != Some(&owner) {
++            return Err(format!("{name} is not the preview's own").into());
++        }
++    }
++    Ok((daemon, bus))
++}
++
++/// Waits until the compositor is on the session bus. The on-screen keyboard looks for it there once,
++/// when the login screen starts it, and gives up if it is too early.
++async fn compositor_on_bus() -> Result<()> {
++    let session = zbus::Connection::session().await?;
++    let names = zbus::fdo::DBusProxy::new(&session).await?;
++    let name = BusName::try_from("com.system76.CosmicComp")?;
++    while !names.name_has_owner(name.clone()).await? {
++        tokio::time::sleep(Duration::from_millis(50)).await;
++    }
++    Ok(())
++}
++
++struct Logind;
++
++#[zbus::interface(name = "org.freedesktop.login1.Manager")]
++impl Logind {
++    fn suspend(&self, _interactive: bool) {
++        say("Suspend: nothing was done.");
++    }
++
++    fn reboot(&self, _interactive: bool) {
++        say("Restart: nothing was done.");
++    }
++
++    fn power_off(&self, _interactive: bool) {
++        say("Shut down: nothing was done.");
++    }
++}
++
++struct GreeterDaemon(String);
++
++#[zbus::interface(name = "com.system76.CosmicGreeter")]
++impl GreeterDaemon {
++    fn get_user_data(&self) -> &str {
++        &self.0
++    }
++}
++
++/// What the session waits for.
++#[derive(Clone, Copy)]
++enum Waiting {
++    Password,
++    Code,
++    /// The greeter confirms a message. Then the password is asked for again.
++    Confirmation,
++    /// The login failed. Only a cancel helps.
++    Cancel,
++    Start,
++}
++
++/// Answers like greetd: one session at a time, which lives on when the connection closes, and a new
++/// one only after a cancel. A request is answered before the next one is read, also a slow one.
++#[derive(Default)]
++struct Greetd {
++    session: Option<(String, Waiting)>,
++    locked: Option<(String, Instant)>,
++}
++
++impl Greetd {
++    async fn serve(&mut self, mut stream: UnixStream) -> Result<()> {
++        loop {
++            let request = Request::read_from(&mut stream).await?;
++            let response = self.answer(request).await;
++            response.write_to(&mut stream).await?;
++        }
++    }
++
++    async fn answer(&mut self, request: Request) -> Response {
++        match request {
++            Request::CreateSession { .. } if self.session.is_some() => {
++                error("a session is already being configured")
++            }
++            Request::CreateSession { username } => {
++                let locked = self.is_locked(&username);
++                self.session = Some((username, Waiting::Password));
++                if locked {
++                    self.message("The account is locked due to 3 failed logins.")
++                } else {
++                    self.ask(Waiting::Password)
++                }
++            }
++            Request::PostAuthMessageResponse { response } => {
++                self.auth(response.as_deref().unwrap_or_default()).await
++            }
++            Request::StartSession { .. } => match self.session.take() {
++                Some((username, Waiting::Start)) => {
++                    say(&format!(
++                        "Logged in as {username:?}. No session was started."
++                    ));
++                    Response::Success
++                }
++                session => {
++                    self.session = session;
++                    error("the session is not ready")
++                }
++            },
++            Request::CancelSession => {
++                self.session = None;
++                Response::Success
++            }
++        }
++    }
++
++    async fn auth(&mut self, answer: &str) -> Response {
++        let Some((username, waiting)) = self.session.clone() else {
++            return error("no session under configuration");
++        };
++        match waiting {
++            Waiting::Confirmation => self.ask(Waiting::Password),
++            Waiting::Password if self.is_locked(&username) => self.fail(1, "MAXTRIES").await,
++            Waiting::Password => match answer {
++                PASSWORD => self.succeed(),
++                "code" => self.ask(Waiting::Code),
++                "info" => self.message("This is a message from the system."),
++                "long" => self.message(
++                    "This is a long message from the system. It shows what happens when the text \
++                     needs more than one line, as with a note about a password that has to be \
++                     changed soon, or about who may use this computer.",
++                ),
++                "error" => Response::AuthMessage {
++                    auth_message_type: AuthMessageType::Error,
++                    auth_message: "This is an error message from the system.".into(),
++                },
++                "locked" => {
++                    self.locked = Some((username, Instant::now()));
++                    self.fail(1, "MAXTRIES").await
++                }
++                "slow" => self.fail(8, "AUTH_ERR").await,
++                _ => self.fail(1, "AUTH_ERR").await,
++            },
++            Waiting::Code if answer == CODE => self.succeed(),
++            Waiting::Code => self.fail(1, "AUTH_ERR").await,
++            Waiting::Cancel | Waiting::Start => error("session has no pending questions"),
++        }
++    }
++
++    fn is_locked(&self, username: &str) -> bool {
++        self.locked
++            .as_ref()
++            .is_some_and(|(name, since)| name == username && since.elapsed() < LOCK_TIME)
++    }
++
++    fn wait_for(&mut self, next: Waiting) {
++        if let Some((_, waiting)) = &mut self.session {
++            *waiting = next;
++        }
++    }
++
++    fn ask(&mut self, question: Waiting) -> Response {
++        self.wait_for(question);
++        let (auth_message_type, text) = match question {
++            Waiting::Code => (AuthMessageType::Visible, "One-time code: "),
++            _ => (AuthMessageType::Secret, "Password: "),
++        };
++        Response::AuthMessage {
++            auth_message_type,
++            auth_message: text.into(),
++        }
++    }
++
++    fn message(&mut self, text: &str) -> Response {
++        self.wait_for(Waiting::Confirmation);
++        Response::AuthMessage {
++            auth_message_type: AuthMessageType::Info,
++            auth_message: text.into(),
++        }
++    }
++
++    fn succeed(&mut self) -> Response {
++        self.wait_for(Waiting::Start);
++        Response::Success
++    }
++
++    async fn fail(&mut self, seconds: u64, description: &str) -> Response {
++        tokio::time::sleep(Duration::from_secs(seconds)).await;
++        self.wait_for(Waiting::Cancel);
++        Response::Error {
++            error_type: ErrorType::AuthError,
++            description: description.into(),
++        }
++    }
++}
++
++fn error(description: &str) -> Response {
++    Response::Error {
++        error_type: ErrorType::Error,
++        description: description.into(),
++    }
++}
